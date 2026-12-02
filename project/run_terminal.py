@@ -5,8 +5,9 @@ Usage:
     python run_terminal.py
 
 Pick a role, level and difficulty; answer each question in the console.
-The interview ends after 5 questions (config/levels.yaml) and prints a
-per-question score summary.
+Answers may span multiple lines or be pasted code - submit with an empty
+line (or /end); 'quit' on the first line stops early. The interview ends
+after 5 questions (config/levels.yaml) and prints a score summary.
 """
 from __future__ import annotations
 
@@ -37,6 +38,47 @@ def configure_stdout() -> None:
             pass  # stream does not support reconfigure (e.g. pytest capture)
 
 
+def _stdin_has_pending() -> bool:
+    """True while more console input is buffered (a multi-line paste in progress).
+
+    Lets read_answer() swallow an entire pasted code block instead of letting
+    its lines leak into the next question.
+    """
+    try:
+        import msvcrt
+
+        return bool(msvcrt.kbhit())
+    except ImportError:
+        return False  # non-Windows: an empty line always submits
+
+
+def read_answer() -> str | None:
+    """Read a possibly multi-line answer from the console.
+
+    An empty line (or a line containing /end) submits the answer; 'quit' as
+    the first line aborts the interview; buffered paste lines are drained so
+    a pasted block becomes ONE answer. Returns None when the candidate quits.
+    """
+    print(
+        "Your answer - empty line or /end submits; multi-line and pastes are fine; "
+        "'quit' stops:"
+    )
+    lines: list[str] = []
+    while True:
+        try:
+            line = input()
+        except EOFError:
+            break  # Ctrl+Z / Ctrl+D submits what has been typed
+        if not lines and line.strip().lower() in {"quit", "/quit"}:
+            return None
+        if line.strip() == "/end":
+            break
+        if line.strip() == "" and not _stdin_has_pending():
+            break  # empty line submits, unless a paste is still arriving
+        lines.append(line)
+    return "\n".join(line.rstrip() for line in lines).strip("\n")
+
+
 def choose(prompt_text: str, options: list[str]) -> str:
     """Print numbered options and return one validated choice."""
     while True:
@@ -61,8 +103,8 @@ def run_interview(inputs: dict) -> dict:
         question = result["__interrupt__"][0].value["question"]
         print(f"\n--- Question {question_number} ---")
         print(question)
-        answer = input("\nYour answer (or 'quit'): ").strip()
-        if answer.lower() == "quit":
+        answer = read_answer()
+        if answer is None:
             print("Ending the interview early.")
             break
         result = graph.invoke(Command(resume=answer), config)
