@@ -11,6 +11,7 @@ per-question score summary.
 from __future__ import annotations
 
 import logging
+import sys
 import uuid
 
 from langgraph.types import Command
@@ -21,6 +22,19 @@ from llm.client import get_llm_client
 USER_ID = "test_user"  # Day 1: single test user until login exists (Phase 2)
 
 ROLES = ["backend", "frontend"]
+
+
+def configure_stdout() -> None:
+    """Make the Windows console tolerate Unicode from LLM output.
+
+    Model replies often contain em-dashes/smart quotes that cp1252 cannot
+    encode; without this the runner crashes mid-interview.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass  # stream does not support reconfigure (e.g. pytest capture)
 
 
 def choose(prompt_text: str, options: list[str]) -> str:
@@ -99,6 +113,7 @@ def print_token_usage() -> None:
 
 def main() -> None:
     """Ask for role, level and difficulty, then run one full interview."""
+    configure_stdout()
     logging.basicConfig(level=logging.INFO, format="%(name)s: %(message)s")
     config = load_levels_config()
     print("=== CrackRound mock interview (Day 1) ===")

@@ -163,7 +163,9 @@ def get_llm_client() -> LLMClient:
     """Build (once) the LLM client from .env: LLM_PROVIDER, LLM_MODEL, LLM_API_KEY, LLM_BASE_URL."""
     global _cached_client
     if _cached_client is None:
+        # .env may live in project/ (preferred) or the repo root (convenient).
         load_dotenv(PROJECT_ROOT / ".env")
+        load_dotenv(PROJECT_ROOT.parent / ".env")
         provider = os.getenv("LLM_PROVIDER", "offline").lower()
         if provider == "groq":
             default_base_url, default_model = GROQ_BASE_URL, GROQ_MODEL
