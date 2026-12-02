@@ -1,0 +1,42 @@
+# Level and difficulty semantics for the interview.
+# Loaded once by agent/graph.py and injected into the plan/ask/decide nodes.
+# Two independent axes: level = band, difficulty = depth within that band.
+
+levels:
+  fresher:
+    meaning: "Fundamentals and small problems"
+    focus: >-
+      Test core concepts, code reading, and small well-scoped problems.
+      No design depth expected; hints are fine; judge the fundamentals.
+  junior:
+    meaning: "Debugging, small design, and project depth"
+    focus: >-
+      Expect debugging scenarios, small design choices, and honest depth on
+      projects they claim to know. Challenge gaps, not the person.
+  mid:
+    meaning: "Trade-offs and design"
+    focus: >-
+      Push for trade-offs, failure modes, and design decisions under
+      constraints. Challenge hand-wavy answers with a concrete "why".
+
+difficulties:
+  easy:
+    meaning: "Warm-up depth"
+    depth: >-
+      Straightforward recall and single-step questions; accept simple
+      answers; judge fundamentals, not speed.
+  medium:
+    meaning: "Real-interview depth"
+    depth: >-
+      Multi-step questions with one twist (edge case, constraint, or a
+      "why" follow-up); expect a concrete example.
+  hard:
+    meaning: "Pushed depth within the level"
+    depth: >-
+      Tricky edge cases, ambiguous constraints, and deeper "why" chains -
+      still inside the level band (a junior on hard gets hard core-concept
+      questions, never senior system design).
+
+interview:
+  max_questions: 5   # decide: end after this many questions
+  pass_score: 3.0    # decide: average score below this -> one follow-up per topic
