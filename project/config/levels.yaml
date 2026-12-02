@@ -40,3 +40,21 @@ difficulties:
 interview:
   max_questions: 5   # decide: end after this many questions
   pass_score: 3.0    # decide: average score below this -> one follow-up per topic
+
+# What each planned topic covers; injected into the interviewer prompt as
+# {{topic_scope}} so the model stays on topic instead of free-associating.
+# Slugs must match ROLE_TOPICS in agent/nodes/plan.py (Day 3 replaces both
+# with resume-based planning).
+topics:
+  backend:
+    programming_fundamentals: "variables, data types, control flow, loops, functions, recursion basics, complexity intuition, pseudocode"
+    data_structures: "arrays, linked lists, stacks, queues, hash maps, trees - choosing the right structure and its complexity"
+    databases_sql: "tables, CRUD, joins, indexes, primary/foreign keys, normalisation basics, simple query tuning"
+    rest_apis: "HTTP methods, status codes, resource design, idempotency, REST vs SOAP basics, versioning"
+    system_design_basics: "client-server model, statelessness, caching basics, load balancing intro, small-scale trade-offs"
+  frontend:
+    javascript_basics: "variables, functions, closures, prototypes, coercion, event loop basics, array methods"
+    dom_events: "selecting elements, event bubbling, listeners, preventDefault, delegation"
+    css_layout: "box model, flexbox, grid, positioning, responsive units, specificity"
+    async_javascript: "callbacks, promises, async/await, fetch, error handling, race conditions"
+    react_basics: "components, props, state, hooks (useState/useEffect), lifting state, keys, conditional rendering"

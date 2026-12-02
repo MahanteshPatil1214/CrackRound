@@ -35,6 +35,11 @@ def make_ask_node(
     def ask(state: InterviewState) -> dict:
         """Ask the next question for the current topic (opening or follow-up)."""
         mode = "follow-up" if state.decision == "follow_up" else "opening"
+        topic_scope = (
+            levels_cfg.get("topics", {})
+            .get(state.role.strip().lower(), {})
+            .get(state.current_topic, "")
+        )
         values = {
             "role": state.role,
             "level": state.level,
@@ -43,6 +48,7 @@ def make_ask_node(
             "difficulty": state.difficulty,
             "difficulty_depth": levels_cfg["difficulties"][state.difficulty]["depth"],
             "topic": state.current_topic,
+            "topic_scope": topic_scope,
             "turn_count": str(state.turn_count + 1),
             "mode": mode,
             "previous_answer": _previous_answer_block(state),
