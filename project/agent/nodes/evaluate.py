@@ -1,0 +1,67 @@
+"""Evaluate node: score the last answer through the configured evaluator."""
+from __future__ import annotations
+
+import os
+from typing import Callable
+
+from ..contracts import EvaluatorInput, EvaluatorProtocol
+from ..mock_evaluator import MockEvaluator
+from ..state import InterviewState, Turn
+
+# Day 1: every planned question is technical. Day 3 picks the rubric per question.
+DEFAULT_RUBRIC_TYPE = "technical_concept"
+
+
+def load_evaluator(name: str | None = None) -> EvaluatorProtocol:
+    """Pick the evaluator from EVALUATOR env ('mock' or 'real').
+
+    Dev B's real evaluator plugs in as ``agent/real_evaluator.py`` exposing a
+    ``RealEvaluator`` class - the graph never changes.
+    """
+    chosen = (name or os.getenv("EVALUATOR", "mock")).lower()
+    if chosen == "mock":
+        return MockEvaluator()
+    if chosen == "real":
+        try:
+            from ..real_evaluator import RealEvaluator  # Dev B's file (Day 2+)
+        except ImportError as exc:
+            raise RuntimeError(
+                "EVALUATOR=real but agent/real_evaluator.py (Dev B) does not exist yet"
+            ) from exc
+        return RealEvaluator()
+    raise ValueError(f"Unknown EVALUATOR {chosen!r} (use 'mock' or 'real')")
+
+
+def topic_scores(history: list[Turn]) -> dict[str, float]:
+    """Running average score (1.0..5.0) per topic across evaluated turns."""
+    totals: dict[str, list[float]] = {}
+    for turn in history:
+        if turn.evaluation is not None:
+            totals.setdefault(turn.topic, []).append(turn.evaluation.average())
+    return {topic: sum(vals) / len(vals) for topic, vals in totals.items()}
+
+
+def make_evaluate_node(
+    evaluator: EvaluatorProtocol, pass_score: float
+) -> Callable[[InterviewState], dict]:
+    """Build the evaluate node around one evaluator instance."""
+
+    def evaluate(state: InterviewState) -> dict:
+        """Score the latest turn and refresh per-topic scores and weak topics."""
+        if not state.history or state.history[-1].evaluation is not None:
+            raise RuntimeError("evaluate node needs one unanswered turn in history")
+        last = state.history[-1]
+        output = evaluator.evaluate(
+            EvaluatorInput(
+                question=last.question,
+                answer=last.answer,
+                rubric_type=DEFAULT_RUBRIC_TYPE,
+                level=state.level,
+            )
+        )
+        history = [*state.history[:-1], last.model_copy(update={"evaluation": output})]
+        scores = topic_scores(history)
+        weak = sorted(t for t, avg in scores.items() if avg < pass_score)
+        return {"history": history, "scores": scores, "weak_topics": weak}
+
+    return evaluate
