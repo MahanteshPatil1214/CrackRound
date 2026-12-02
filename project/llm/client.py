@@ -3,6 +3,7 @@
 Providers
 ---------
 - ``offline``: deterministic dev stub, needs no API key (templates in prompts/).
+- ``groq``: Groq's OpenAI-compatible API (fast and cheap; default model openai/gpt-oss-120b).
 - ``openai``: any OpenAI-compatible chat-completions endpoint (LLM_BASE_URL).
 
 Prompts never live in Python: callers pass a file name from ``prompts/`` via
@@ -23,6 +24,12 @@ logger = logging.getLogger("llm.client")
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PROMPTS_DIR = PROJECT_ROOT / "prompts"
+
+# Provider defaults (overridable via .env: LLM_MODEL / LLM_BASE_URL).
+GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+GROQ_MODEL = "openai/gpt-oss-120b"
+OPENAI_BASE_URL = "https://api.openai.com/v1"
+OPENAI_MODEL = "gpt-4o-mini"
 
 
 class LLMUsage(BaseModel):
@@ -95,11 +102,12 @@ class LLMClient:
         """
         if self.provider == "offline":
             text, usage = self._complete_offline(variables or {})
-        elif self.provider == "openai":
+        elif self.provider in ("openai", "groq"):
             text, usage = self._complete_openai(prompt)
         else:
             raise ValueError(
-                f"Unknown LLM_PROVIDER {self.provider!r} (use 'offline' or 'openai')"
+                f"Unknown LLM_PROVIDER {self.provider!r} "
+                "(use 'groq', 'offline' or 'openai')"
             )
         self.usage_log.append(usage)
         logger.info(
@@ -157,16 +165,21 @@ def get_llm_client() -> LLMClient:
     if _cached_client is None:
         load_dotenv(PROJECT_ROOT / ".env")
         provider = os.getenv("LLM_PROVIDER", "offline").lower()
+        if provider == "groq":
+            default_base_url, default_model = GROQ_BASE_URL, GROQ_MODEL
+        else:
+            default_base_url, default_model = OPENAI_BASE_URL, OPENAI_MODEL
         client = LLMClient(
             provider=provider,
-            model=os.getenv("LLM_MODEL", "gpt-4o-mini"),
+            model=os.getenv("LLM_MODEL") or default_model,
             api_key=os.getenv("LLM_API_KEY", ""),
-            base_url=os.getenv("LLM_BASE_URL", "https://api.openai.com/v1"),
+            base_url=os.getenv("LLM_BASE_URL") or default_base_url,
             temperature=float(os.getenv("LLM_TEMPERATURE", "0.7")),
         )
         if provider != "offline" and not client.api_key:
             raise RuntimeError(
-                f"LLM_PROVIDER={provider} requires LLM_API_KEY in project/.env (see .env.example)"
+                f"LLM_PROVIDER={provider} requires LLM_API_KEY in project/.env "
+                "(get a free Groq key at https://console.groq.com/keys; see .env.example)"
             )
         _cached_client = client
     return _cached_client

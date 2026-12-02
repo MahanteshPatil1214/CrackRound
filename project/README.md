@@ -9,19 +9,24 @@ running in the terminal with a mock evaluator.
 ```bash
 cd project
 pip install -r requirements.txt
-cp .env.example .env        # works out of the box: LLM_PROVIDER=offline, EVALUATOR=mock
+cp .env.example .env        # then paste your Groq API key into LLM_API_KEY
 python run_terminal.py      # pick role, level, difficulty; answer 5 questions
-python -m pytest tests/ -q  # 19 tests, no network or API key needed
+python -m pytest tests/ -q  # 22 tests, no network or API key needed
 ```
 
-To use a real model (any OpenAI-compatible API), edit `.env`:
+To use a real model, get a free key at [console.groq.com/keys](https://console.groq.com/keys)
+and put it in `.env` (the file is gitignored):
 
 ```env
-LLM_PROVIDER=openai
-LLM_MODEL=gpt-4o-mini
-LLM_API_KEY=sk-...
-LLM_BASE_URL=https://api.openai.com/v1
+LLM_PROVIDER=groq
+LLM_MODEL=openai/gpt-oss-120b
+LLM_API_KEY=gsk_...
+LLM_BASE_URL=https://api.groq.com/openai/v1
 ```
+
+Any other OpenAI-compatible API works too: set `LLM_PROVIDER=openai` plus its
+`LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY`. With no `.env` at all, the
+runner falls back to `LLM_PROVIDER=offline` (stub questions, no key).
 
 Token usage is logged per call (`llm.client: llm call ...`) and summarized at
 the end of every interview.
@@ -57,7 +62,7 @@ is_follow_up, completed`). Every run carries `user_id` and `session_id`.
 |---|---|
 | `config/levels.yaml` | Level meaning (fresher/junior/mid), difficulty depth (easy/medium/hard), `max_questions`, `pass_score` |
 | `prompts/interviewer_v1.md` | Interviewer behaviour (one question, no praise, follow-ups quote the answer) |
-| `.env` | `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_BASE_URL`, `EVALUATOR` |
+| `.env` | `LLM_PROVIDER` (`groq`/`offline`/`openai`), `LLM_MODEL`, `LLM_API_KEY`, `LLM_BASE_URL`, `EVALUATOR` |
 
 ## For Dev B (contracts)
 
