@@ -8,3 +8,6 @@ __pycache__/
 
 # Test / tool caches
 .pytest_cache/
+
+# SQLite database (Dev B memory layer)
+project/data/
