@@ -1,0 +1,49 @@
+# Technical Concept Rubric
+# Used by the evaluator to score answers about technical concepts.
+# Four criteria, each scored 1-5 with explicit definitions per score.
+
+rubric_type: technical_concept
+description: >-
+  Scores a candidate's explanation of a technical concept (e.g. "What is
+  indexing?", "Explain closures", "How does a hash map work?").
+
+criteria:
+  correctness:
+    weight: 1.0
+    description: "Is the core technical claim accurate?"
+    scores:
+      1: "Fundamentally wrong or contradicts itself; would mislead the interviewer."
+      2: "Partially correct but contains a significant factual error that shows a gap in understanding."
+      3: "Core idea is correct; minor inaccuracies or imprecise language that wouldn't alarm an interviewer."
+      4: "Accurate with no errors; uses precise terminology and covers edge cases when relevant."
+      5: "Textbook-accurate and nuanced; acknowledges subtle distinctions or common misconceptions."
+
+  depth:
+    weight: 1.0
+    description: "Does the answer go beyond surface-level recall?"
+    scores:
+      1: "One-liner or buzzword only; no explanation of why or how."
+      2: "States the what but not the why; reads like a memorised definition."
+      3: "Explains the why at a basic level; touches on one layer beneath the surface."
+      4: "Explores trade-offs, failure modes, or internals; shows genuine understanding."
+      5: "Connects the concept to broader system behaviour, alternatives, or real-world constraints."
+
+  examples:
+    weight: 1.0
+    description: "Does the candidate illustrate with a concrete example?"
+    scores:
+      1: "No example, analogy, or scenario given."
+      2: "Mentions a vague or generic scenario ('like in a project') without specifics."
+      3: "Gives one concrete example that is relevant but not deeply explained."
+      4: "Gives a well-chosen example with enough detail to prove they've used or built it."
+      5: "Multiple examples or a mini walkthrough that makes the concept click for the listener."
+
+  clarity:
+    weight: 1.0
+    description: "Is the explanation structured and easy to follow?"
+    scores:
+      1: "Rambling, disorganised, or so terse it communicates nothing."
+      2: "Has relevant content buried in poor structure; hard to follow."
+      3: "Understandable on one read; logical order but could be tighter."
+      4: "Well-structured with a clear opening statement, body, and conclusion; easy to follow."
+      5: "Crisp, confident delivery; could teach the concept to someone unfamiliar."
