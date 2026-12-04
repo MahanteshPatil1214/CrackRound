@@ -155,8 +155,29 @@ class SQLiteMemory:
         )
         self._conn.commit()
 
+    def get_history(self, user_id: str, session_id: str) -> list[dict]:
+        """Return all answers for a user session, ordered by time.
+
+        Implements MemoryProtocol.get_history. Each dict contains:
+        question, answer, topic, score, scores_json, feedback,
+        model_answer, created_at.
+        """
+        rows = self._conn.execute(
+            """SELECT question, answer, topic, score, scores_json,
+                      feedback, model_answer, created_at
+               FROM answers
+               WHERE session_id = ? AND user_id = ?
+               ORDER BY id ASC""",
+            (session_id, user_id),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
     def get_session_history(self, session_id: str) -> list[dict]:
-        """Return all answers for a given session, ordered by time."""
+        """Return all answers for a given session, ordered by time.
+
+        Convenience method — does not filter by user_id. For the
+        MemoryProtocol-compliant version, use get_history().
+        """
         rows = self._conn.execute(
             """SELECT question, answer, topic, score, scores_json,
                       feedback, model_answer, created_at

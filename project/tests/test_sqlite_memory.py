@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from memory import MemoryProtocol
 from memory.sqlite_store import SQLiteMemory
 
 
@@ -123,3 +124,26 @@ class TestAutoSessionCreation:
         mem.save_answer("u1", "auto_session", "Q1", "A1", 3.0)
         history = mem.get_session_history("auto_session")
         assert len(history) == 1
+
+
+class TestMemoryProtocolConformance:
+    """SQLiteMemory satisfies MemoryProtocol at runtime."""
+
+    def test_isinstance_check(self, mem: SQLiteMemory):
+        """isinstance(SQLiteMemory(), MemoryProtocol) must be True."""
+        assert isinstance(mem, MemoryProtocol)
+
+    def test_get_history(self, mem: SQLiteMemory):
+        """get_history returns answers filtered by user_id and session_id."""
+        mem.create_session("s1", "u1", "backend", "fresher", "easy")
+        mem.create_session("s2", "u2", "frontend", "junior", "medium")
+        mem.save_answer("u1", "s1", "Q1", "A1", 3.0, topic="data_structures")
+        mem.save_answer("u2", "s2", "Q2", "A2", 4.0, topic="rest_apis")
+
+        history = mem.get_history("u1", "s1")
+        assert len(history) == 1
+        assert history[0]["question"] == "Q1"
+
+        # Other user's data not leaked.
+        assert mem.get_history("u1", "s2") == []
+        assert mem.get_history("u2", "s1") == []
