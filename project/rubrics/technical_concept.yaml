@@ -9,7 +9,6 @@ description: >-
 
 criteria:
   correctness:
-    weight: 1.0
     description: "Is the core technical claim accurate?"
     scores:
       1: "Fundamentally wrong or contradicts itself; would mislead the interviewer."
@@ -19,7 +18,6 @@ criteria:
       5: "Textbook-accurate and nuanced; acknowledges subtle distinctions or common misconceptions."
 
   depth:
-    weight: 1.0
     description: "Does the answer go beyond surface-level recall?"
     scores:
       1: "One-liner or buzzword only; no explanation of why or how."
@@ -29,7 +27,6 @@ criteria:
       5: "Connects the concept to broader system behaviour, alternatives, or real-world constraints."
 
   examples:
-    weight: 1.0
     description: "Does the candidate illustrate with a concrete example?"
     scores:
       1: "No example, analogy, or scenario given."
@@ -39,7 +36,6 @@ criteria:
       5: "Multiple examples or a mini walkthrough that makes the concept click for the listener."
 
   clarity:
-    weight: 1.0
     description: "Is the explanation structured and easy to follow?"
     scores:
       1: "Rambling, disorganised, or so terse it communicates nothing."
