@@ -147,3 +147,57 @@ class TestMemoryProtocolConformance:
         # Other user's data not leaked.
         assert mem.get_history("u1", "s2") == []
         assert mem.get_history("u2", "s1") == []
+
+
+class TestTokenCostLogging:
+    """log_llm_call, get_session_cost, get_session_calls round-trip."""
+
+    def test_log_and_retrieve_calls(self, mem: SQLiteMemory):
+        """log_llm_call inserts rows and get_session_calls returns them."""
+        mem.create_session("s1", "u1", "backend", "fresher", "easy")
+        mem.log_llm_call("s1", "evaluator", "gpt-oss-120b", 200, 50, 0.001)
+        mem.log_llm_call("s1", "interviewer", "gpt-oss-120b", 150, 80, 0.0008)
+
+        calls = mem.get_session_calls("s1")
+        assert len(calls) == 2
+        assert calls[0]["call_type"] == "evaluator"
+        assert calls[0]["prompt_tokens"] == 200
+        assert calls[1]["call_type"] == "interviewer"
+        assert calls[1]["completion_tokens"] == 80
+
+    def test_session_cost_summary(self, mem: SQLiteMemory):
+        """Session-level totals accumulate across multiple log_llm_call invocations."""
+        mem.create_session("s1", "u1", "backend", "fresher", "easy")
+        mem.log_llm_call("s1", "evaluator", "m1", 100, 50, 0.01)
+        mem.log_llm_call("s1", "evaluator", "m1", 200, 100, 0.02)
+
+        cost = mem.get_session_cost("s1")
+        assert cost["total_prompt_tokens"] == 300
+        assert cost["total_completion_tokens"] == 150
+        assert abs(cost["total_cost"] - 0.03) < 1e-9
+        assert cost["call_count"] == 2
+
+    def test_session_cost_empty(self, mem: SQLiteMemory):
+        """get_session_cost returns zeros for a session with no LLM calls."""
+        mem.create_session("s1", "u1", "backend", "fresher", "easy")
+        cost = mem.get_session_cost("s1")
+        assert cost["total_prompt_tokens"] == 0
+        assert cost["call_count"] == 0
+
+    def test_session_cost_nonexistent(self, mem: SQLiteMemory):
+        """get_session_cost returns zeros for a nonexistent session."""
+        cost = mem.get_session_cost("no_such_session")
+        assert cost["total_prompt_tokens"] == 0
+        assert cost["call_count"] == 0
+
+    def test_calls_isolated_between_sessions(self, mem: SQLiteMemory):
+        """LLM calls for one session don't leak into another's summary."""
+        mem.create_session("s1", "u1", "backend", "fresher", "easy")
+        mem.create_session("s2", "u1", "backend", "fresher", "medium")
+        mem.log_llm_call("s1", "evaluator", "m1", 100, 50)
+        mem.log_llm_call("s2", "evaluator", "m1", 200, 80)
+
+        assert mem.get_session_cost("s1")["total_prompt_tokens"] == 100
+        assert mem.get_session_cost("s2")["total_prompt_tokens"] == 200
+        assert len(mem.get_session_calls("s1")) == 1
+        assert len(mem.get_session_calls("s2")) == 1
