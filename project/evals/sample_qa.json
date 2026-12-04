@@ -1,0 +1,217 @@
+{
+  "version": "1.0",
+  "description": "15 hand-made Q&A pairs for evaluator calibration. 5 good, 5 average, 5 bad answers across backend topics for fresher/junior level.",
+  "rubric_type": "technical_concept",
+  "test_pairs": [
+    {
+      "id": "good_01",
+      "quality": "good",
+      "level": "fresher",
+      "topic": "data_structures",
+      "question": "What is a hash map and why would you use one?",
+      "answer": "A hash map stores key-value pairs. It uses a hash function to convert the key into an index in an internal array, so lookups, inserts, and deletes are O(1) on average. You'd use one when you need fast lookups by key — for example, counting word frequencies in a document. You loop through the words, and for each word you check if it's already in the map; if yes, increment the count, otherwise set it to 1. The downside is hash collisions — two keys can map to the same index — which is handled by chaining or open addressing. Worst case is O(n) if everything collides, but that's rare with a good hash function.",
+      "expected_scores": {
+        "correctness": [4, 5],
+        "depth": [4, 5],
+        "examples": [4, 5],
+        "clarity": [4, 5]
+      }
+    },
+    {
+      "id": "good_02",
+      "quality": "good",
+      "level": "fresher",
+      "topic": "databases_sql",
+      "question": "What is an index in a database and why does it make queries faster?",
+      "answer": "An index is a separate data structure — usually a B-tree — that the database maintains alongside the table. It stores a sorted copy of the indexed column(s) with pointers back to the actual rows. Without an index, the database does a full table scan, checking every row. With an index, it does a tree traversal which is O(log n) instead of O(n). For example, if I have a users table with 10 million rows and I query WHERE email = 'x@y.com', without an index it scans all 10 million rows. With an index on email, it finds the row in maybe 23 comparisons. The trade-off is that indexes slow down inserts and updates because the index structure needs to be maintained too, and they use extra disk space.",
+      "expected_scores": {
+        "correctness": [4, 5],
+        "depth": [4, 5],
+        "examples": [4, 5],
+        "clarity": [4, 5]
+      }
+    },
+    {
+      "id": "good_03",
+      "quality": "good",
+      "level": "junior",
+      "topic": "rest_apis",
+      "question": "What does it mean for an HTTP method to be idempotent?",
+      "answer": "An idempotent HTTP method is one where making the same request multiple times has the same effect as making it once. GET is idempotent because reading data doesn't change anything. PUT is idempotent because sending the same update twice leaves the resource in the same state. DELETE is also idempotent — deleting something that's already deleted just returns a 404 or 204, it doesn't break anything. POST is not idempotent — if you POST to create an order twice, you might get two orders. This matters in real systems because networks are unreliable. If a client sends a PUT and the response is lost, it can safely retry. If it were a POST, the retry might create a duplicate. That's why payment APIs often use idempotency keys — a unique ID the client sends so the server can detect retries.",
+      "expected_scores": {
+        "correctness": [4, 5],
+        "depth": [4, 5],
+        "examples": [4, 5],
+        "clarity": [4, 5]
+      }
+    },
+    {
+      "id": "good_04",
+      "quality": "good",
+      "level": "fresher",
+      "topic": "programming_fundamentals",
+      "question": "What is recursion and when would you use it over a loop?",
+      "answer": "Recursion is when a function calls itself to solve a smaller version of the same problem. Every recursive function needs a base case — the simplest input where it returns directly without recursing — otherwise it runs forever and you get a stack overflow. For example, calculating factorial: factorial(5) calls factorial(4), which calls factorial(3), and so on until factorial(1) returns 1, then they all multiply back up. You'd prefer recursion over a loop when the problem is naturally recursive, like traversing a tree. A binary tree has left and right subtrees, so you recurse on each one. You could do it with a stack and a loop, but the recursive version is much cleaner and easier to reason about. The downside is each call adds a frame to the call stack, so very deep recursion can crash. For something like summing numbers 1 to n, a loop is simpler and uses constant memory.",
+      "expected_scores": {
+        "correctness": [4, 5],
+        "depth": [4, 5],
+        "examples": [4, 5],
+        "clarity": [4, 5]
+      }
+    },
+    {
+      "id": "good_05",
+      "quality": "good",
+      "level": "junior",
+      "topic": "system_design_basics",
+      "question": "What is caching and what problem does it solve?",
+      "answer": "Caching means storing a copy of frequently accessed data in a faster storage layer so you don't have to fetch it from the slower source every time. The classic example is a web app that queries a database for a user's profile on every page load. If you cache the profile in Redis after the first query, subsequent requests read from memory instead of hitting the database, which is orders of magnitude faster. The main problem caching solves is latency and load — it reduces response time for users and reduces the number of queries hitting your database. The trade-off is cache invalidation — when the underlying data changes, the cache can serve stale data. Common strategies are TTL (time-to-live), where the cache expires after a set time, or write-through, where you update the cache whenever you update the database. There's a famous quote: 'There are only two hard things in computer science: cache invalidation and naming things.'",
+      "expected_scores": {
+        "correctness": [4, 5],
+        "depth": [4, 5],
+        "examples": [4, 5],
+        "clarity": [4, 5]
+      }
+    },
+    {
+      "id": "avg_01",
+      "quality": "average",
+      "level": "fresher",
+      "topic": "data_structures",
+      "question": "What is a stack and where is it used?",
+      "answer": "A stack is a data structure where the last element you put in is the first one you take out, so it's LIFO — last in, first out. You push to add and pop to remove. It's used in function calls — when you call a function, it goes on the call stack, and when it returns, it pops off. It's also used for undo operations in text editors I think. Push and pop are both O(1).",
+      "expected_scores": {
+        "correctness": [3, 4],
+        "depth": [2, 3],
+        "examples": [2, 3],
+        "clarity": [3, 4]
+      }
+    },
+    {
+      "id": "avg_02",
+      "quality": "average",
+      "level": "fresher",
+      "topic": "databases_sql",
+      "question": "What is the difference between a primary key and a foreign key?",
+      "answer": "A primary key uniquely identifies each row in a table. Like, in a students table, the student_id would be the primary key. A foreign key is a column in one table that references the primary key of another table. So if you have an enrollments table, it would have a student_id foreign key pointing to the students table. This is how you create relationships between tables. Primary keys can't be null and must be unique.",
+      "expected_scores": {
+        "correctness": [3, 4],
+        "depth": [2, 3],
+        "examples": [3, 4],
+        "clarity": [3, 4]
+      }
+    },
+    {
+      "id": "avg_03",
+      "quality": "average",
+      "level": "junior",
+      "topic": "rest_apis",
+      "question": "What are HTTP status codes and name a few important ones?",
+      "answer": "HTTP status codes tell the client what happened with their request. 200 means OK, everything worked. 201 means something was created. 400 means the client sent a bad request. 401 is unauthorized, 403 is forbidden, and 404 means not found. 500 is internal server error, which means something broke on the server side. They're grouped by the first digit — 2xx is success, 4xx is client error, 5xx is server error.",
+      "expected_scores": {
+        "correctness": [3, 4],
+        "depth": [2, 3],
+        "examples": [2, 3],
+        "clarity": [3, 4]
+      }
+    },
+    {
+      "id": "avg_04",
+      "quality": "average",
+      "level": "fresher",
+      "topic": "programming_fundamentals",
+      "question": "What is the difference between a list and a tuple in Python?",
+      "answer": "Lists are mutable and tuples are immutable. So you can change a list after creating it — add elements, remove elements, change values. But a tuple you can't change once it's created. Lists use square brackets and tuples use parentheses. Tuples are slightly faster because they're immutable. You'd use a tuple when you don't want the data to change, like storing coordinates (x, y).",
+      "expected_scores": {
+        "correctness": [3, 4],
+        "depth": [2, 3],
+        "examples": [3, 3],
+        "clarity": [3, 4]
+      }
+    },
+    {
+      "id": "avg_05",
+      "quality": "average",
+      "level": "fresher",
+      "topic": "system_design_basics",
+      "question": "What is the client-server model?",
+      "answer": "In the client-server model, the client is the front end that the user interacts with, like a browser or mobile app, and the server is the backend that processes requests and sends responses. The client sends an HTTP request to the server, the server does whatever it needs to do — maybe query a database — and sends back a response. It's how most web applications work. The server can serve many clients at the same time.",
+      "expected_scores": {
+        "correctness": [3, 4],
+        "depth": [2, 3],
+        "examples": [2, 3],
+        "clarity": [3, 4]
+      }
+    },
+    {
+      "id": "bad_01",
+      "quality": "bad",
+      "level": "fresher",
+      "topic": "data_structures",
+      "question": "What is a linked list and how is it different from an array?",
+      "answer": "Linked list is a data structure where elements are connected. It's different from array because array is fixed size and linked list is dynamic. Linked list uses pointers.",
+      "expected_scores": {
+        "correctness": [2, 3],
+        "depth": [1, 2],
+        "examples": [1, 1],
+        "clarity": [1, 2]
+      }
+    },
+    {
+      "id": "bad_02",
+      "quality": "bad",
+      "level": "fresher",
+      "topic": "databases_sql",
+      "question": "What is a JOIN in SQL?",
+      "answer": "JOIN is used to combine two tables. Like you do SELECT with JOIN and it gives you data from both tables together. There are different types like inner join and outer join.",
+      "expected_scores": {
+        "correctness": [2, 3],
+        "depth": [1, 2],
+        "examples": [1, 2],
+        "clarity": [2, 2]
+      }
+    },
+    {
+      "id": "bad_03",
+      "quality": "bad",
+      "level": "fresher",
+      "topic": "rest_apis",
+      "question": "What is REST and how is it different from SOAP?",
+      "answer": "REST is an API thing, it uses HTTP. SOAP is older and uses XML. REST is lighter and easier to use. Most companies use REST now.",
+      "expected_scores": {
+        "correctness": [2, 2],
+        "depth": [1, 1],
+        "examples": [1, 1],
+        "clarity": [1, 2]
+      }
+    },
+    {
+      "id": "bad_04",
+      "quality": "bad",
+      "level": "fresher",
+      "topic": "programming_fundamentals",
+      "question": "What is the difference between pass by value and pass by reference?",
+      "answer": "Pass by value means you pass the value and pass by reference means you pass the reference. In pass by value changes don't affect the original and in pass by reference they do. Java uses pass by value.",
+      "expected_scores": {
+        "correctness": [2, 3],
+        "depth": [1, 2],
+        "examples": [1, 1],
+        "clarity": [2, 2]
+      }
+    },
+    {
+      "id": "bad_05",
+      "quality": "bad",
+      "level": "fresher",
+      "topic": "system_design_basics",
+      "question": "What is load balancing?",
+      "answer": "Load balancing is when you distribute traffic across multiple servers so no single server gets too much load. It helps with scaling.",
+      "expected_scores": {
+        "correctness": [2, 3],
+        "depth": [1, 1],
+        "examples": [1, 1],
+        "clarity": [2, 2]
+      }
+    }
+  ]
+}
