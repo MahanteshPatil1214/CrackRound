@@ -8,8 +8,11 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
+import time
 
+import requests
 from pydantic import ValidationError
 
 from llm.client import LLMClient, get_llm_client, load_prompt, render_prompt
@@ -22,25 +25,43 @@ logger = logging.getLogger("agent.real_evaluator")
 # Retry budget for malformed JSON / schema violations from the LLM.
 MAX_RETRIES = 2
 
+# Backoff seconds for rate-limit (429) retries.
+RATE_LIMIT_BACKOFF = [2.0, 5.0]
+
 # Prompt template for the evaluator.
 EVALUATOR_PROMPT_FILE = "evaluator_v1.md"
+
+# Appended to the prompt on retry so the LLM can fix its output.
+REPAIR_SUFFIX = (
+    "\n\n--- RETRY ---\n"
+    "Your previous reply could not be parsed. The error was:\n"
+    "{error}\n\n"
+    "Please output ONLY a valid JSON object matching the schema above. "
+    "No markdown, no commentary, no extra text."
+)
 
 
 def _extract_json(text: str) -> str:
     """Extract the first JSON object from LLM output.
 
     The model is told to output JSON only, but sometimes wraps it in
-    markdown code fences or adds stray text. This extracts the first
-    ``{...}`` block.
+    markdown code fences or adds stray text. Uses json.JSONDecoder to
+    find the first valid JSON object boundary instead of greedy regex.
     """
     # Try to find JSON inside code fences first.
     fence_match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
     if fence_match:
         return fence_match.group(1)
-    # Fall back to first { ... } block.
-    brace_match = re.search(r"\{.*\}", text, re.DOTALL)
-    if brace_match:
-        return brace_match.group(0)
+    # Fall back to json.JSONDecoder.raw_decode to find the first { and
+    # parse exactly one object (avoids greedy regex swallowing junk).
+    idx = text.find("{")
+    if idx != -1:
+        try:
+            decoder = json.JSONDecoder()
+            obj, end = decoder.raw_decode(text, idx)
+            return json.dumps(obj)
+        except json.JSONDecodeError:
+            pass
     return text
 
 
@@ -59,6 +80,19 @@ def _validate_criteria(output: EvaluatorOutput, expected_criteria: list[str]) ->
         raise ValueError(f"Criteria mismatch: {', '.join(parts)}")
 
 
+def _validate_evidence_quotes(output: EvaluatorOutput, answer: str) -> None:
+    """Raise ValueError if any evidence quote is not an exact substring of the answer.
+
+    LLMs sometimes lowercase the first letter or paraphrase slightly.
+    We enforce exact substring matching so feedback is traceable.
+    """
+    bad_quotes = [q for q in output.evidence_quotes if q not in answer]
+    if bad_quotes:
+        raise ValueError(
+            f"Evidence quotes are not exact substrings of the answer: {bad_quotes}"
+        )
+
+
 class RealEvaluator:
     """LLM-backed evaluator with structured JSON output and schema validation.
 
@@ -71,14 +105,24 @@ class RealEvaluator:
     def __init__(self, llm: LLMClient | None = None) -> None:
         self.llm = llm or get_llm_client()
         self._prompt_template = load_prompt(EVALUATOR_PROMPT_FILE)
+        # Evaluator benefits from lower temperature for consistent scoring.
+        # Read EVALUATOR_TEMPERATURE from env; fall back to None (use client default).
+        _eval_temp = os.getenv("EVALUATOR_TEMPERATURE")
+        self._temperature: float | None = float(_eval_temp) if _eval_temp else None
 
     def evaluate(self, input: EvaluatorInput) -> EvaluatorOutput:
-        """Score one answer through the LLM with schema-validated JSON output."""
+        """Score one answer through the LLM with schema-validated JSON output.
+
+        On parse/validation failure, retries with a repair prompt that includes
+        the error message so the LLM can fix its output. Transport errors
+        (429 rate-limit, 5xx) are retried with exponential backoff; other HTTP
+        errors fail immediately with a clear message.
+        """
         rubric = load_rubric(input.rubric_type)
         criteria_names = get_criteria_names(rubric)
         rubric_text = format_rubric_for_prompt(rubric)
 
-        prompt = render_prompt(self._prompt_template, {
+        base_prompt = render_prompt(self._prompt_template, {
             "level": input.level,
             "question": input.question,
             "answer": input.answer,
@@ -87,26 +131,66 @@ class RealEvaluator:
         })
 
         last_error: Exception | None = None
-        for attempt in range(1, MAX_RETRIES + 1):
-            result = self.llm.complete(prompt)
-            raw = result.text
-            try:
-                json_str = _extract_json(raw)
-                data = json.loads(json_str)
-                output = EvaluatorOutput(**data)
-                _validate_criteria(output, criteria_names)
-                return output
-            except (json.JSONDecodeError, ValidationError, ValueError, KeyError) as exc:
-                last_error = exc
-                logger.warning(
-                    "Evaluator attempt %d/%d failed: %s — raw output: %s",
-                    attempt,
-                    MAX_RETRIES,
-                    exc,
-                    raw[:300],
-                )
+        prompt = base_prompt
 
-        raise RuntimeError(
-            f"Evaluator failed after {MAX_RETRIES} attempts. "
-            f"Last error: {last_error}"
-        )
+        # Temporarily lower temperature for scoring consistency.
+        original_temp = self.llm.temperature
+        if self._temperature is not None:
+            self.llm.temperature = self._temperature
+
+        try:
+            for attempt in range(1, MAX_RETRIES + 1):
+                # --- LLM call with transport error handling ---
+                try:
+                    result = self.llm.complete(prompt)
+                except requests.HTTPError as exc:
+                    status = exc.response.status_code if exc.response is not None else 0
+                    if status == 429 or status >= 500:
+                        # Rate-limited or server error: backoff and retry.
+                        backoff = RATE_LIMIT_BACKOFF[min(attempt - 1, len(RATE_LIMIT_BACKOFF) - 1)]
+                        logger.warning(
+                            "Evaluator attempt %d/%d: HTTP %d — backing off %.1fs",
+                            attempt, MAX_RETRIES, status, backoff,
+                        )
+                        time.sleep(backoff)
+                        last_error = exc
+                        continue
+                    # Non-retryable HTTP error (401, 403, etc.): fail immediately.
+                    raise RuntimeError(
+                        f"Evaluator HTTP error (not retryable): {status} {exc}"
+                    ) from exc
+                except requests.ConnectionError as exc:
+                    backoff = RATE_LIMIT_BACKOFF[min(attempt - 1, len(RATE_LIMIT_BACKOFF) - 1)]
+                    logger.warning(
+                        "Evaluator attempt %d/%d: connection error — backing off %.1fs",
+                        attempt, MAX_RETRIES, backoff,
+                    )
+                    time.sleep(backoff)
+                    last_error = exc
+                    continue
+
+                # --- Parse and validate ---
+                raw = result.text
+                try:
+                    json_str = _extract_json(raw)
+                    data = json.loads(json_str)
+                    output = EvaluatorOutput(**data)
+                    _validate_criteria(output, criteria_names)
+                    _validate_evidence_quotes(output, input.answer)
+                    return output
+                except (json.JSONDecodeError, ValidationError, ValueError) as exc:
+                    last_error = exc
+                    logger.warning(
+                        "Evaluator attempt %d/%d failed: %s — raw output: %s",
+                        attempt, MAX_RETRIES, exc, raw[:300],
+                    )
+                    # Append repair context so the LLM can fix its output.
+                    prompt = base_prompt + REPAIR_SUFFIX.format(error=str(exc)[:200])
+
+            raise RuntimeError(
+                f"Evaluator failed after {MAX_RETRIES} attempts. "
+                f"Last error: {last_error}"
+            )
+        finally:
+            # Restore original temperature so shared client isn't affected.
+            self.llm.temperature = original_temp

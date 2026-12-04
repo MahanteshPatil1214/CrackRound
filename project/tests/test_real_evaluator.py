@@ -2,12 +2,19 @@
 from __future__ import annotations
 
 import json
+from unittest.mock import patch
 
 import pytest
+import requests
 from pydantic import ValidationError
 
 from agent.contracts import EvaluatorInput, EvaluatorOutput
-from agent.real_evaluator import RealEvaluator, _extract_json, _validate_criteria
+from agent.real_evaluator import (
+    RealEvaluator,
+    _extract_json,
+    _validate_criteria,
+    _validate_evidence_quotes,
+)
 from llm.client import LLMClient, LLMResult, LLMUsage
 
 
@@ -81,6 +88,48 @@ def test_validate_criteria_pass():
     _validate_criteria(output, ["correctness", "depth", "examples", "clarity"])
 
 
+def test_validate_evidence_quotes_pass():
+    """Exact substrings of the answer pass validation."""
+    output = EvaluatorOutput(
+        scores={"correctness": 3, "depth": 3, "examples": 3, "clarity": 3},
+        evidence_quotes=["hash function to convert the key"],
+        feedback="ok",
+        confidence=0.5,
+        model_answer="ok",
+    )
+    answer = "A hash map stores key-value pairs using a hash function to convert the key into an array index."
+    _validate_evidence_quotes(output, answer)  # should not raise
+
+
+def test_validate_evidence_quotes_rejects_non_substring():
+    """Quotes that aren't exact substrings raise ValueError."""
+    output = EvaluatorOutput(
+        scores={"correctness": 3, "depth": 3, "examples": 3, "clarity": 3},
+        evidence_quotes=["hash Function to convert the key"],  # capital F — not exact
+        feedback="ok",
+        confidence=0.5,
+        model_answer="ok",
+    )
+    answer = "A hash map stores key-value pairs using a hash function to convert the key into an array index."
+    with pytest.raises(ValueError, match="not exact substrings"):
+        _validate_evidence_quotes(output, answer)
+
+
+def test_real_evaluator_retries_on_bad_evidence_quotes():
+    """RealEvaluator retries when evidence quotes aren't exact substrings."""
+    bad_quote_json = json.dumps({
+        "scores": {"correctness": 4, "depth": 3, "examples": 3, "clarity": 4},
+        "evidence_quotes": ["hash Function to convert"],  # wrong case
+        "feedback": "ok",
+        "confidence": 0.8,
+        "model_answer": "ok",
+    })
+    fake_llm = FakeEvalLLMClient(bad_quote_json)
+    evaluator = RealEvaluator(llm=fake_llm)
+    with pytest.raises(RuntimeError, match="failed after"):
+        evaluator.evaluate(_make_input())
+
+
 def test_validate_criteria_mismatch():
     """Wrong criteria names raise ValueError."""
     output = EvaluatorOutput(
@@ -112,6 +161,24 @@ def test_real_evaluator_happy_path():
     assert fake_llm.call_count == 1
 
 
+def test_evidence_quotes_are_exact_substrings():
+    """Every evidence_quotes entry must be an exact substring of the answer.
+
+    Dev A's live run found that good_03 and good_04 returned quotes with
+    lowercased first letters, so we validate case-exact substring matching.
+    """
+    answer = _make_input().answer
+    fake_llm = FakeEvalLLMClient(VALID_EVAL_JSON)
+    evaluator = RealEvaluator(llm=fake_llm)
+    result = evaluator.evaluate(_make_input())
+
+    for quote in result.evidence_quotes:
+        assert quote in answer, (
+            f"Evidence quote {quote!r} is not an exact substring of the answer. "
+            f"Answer: {answer!r}"
+        )
+
+
 def test_real_evaluator_with_code_fence():
     """RealEvaluator handles LLM output wrapped in code fences."""
     fenced = f"```json\n{VALID_EVAL_JSON}\n```"
@@ -128,6 +195,28 @@ def test_real_evaluator_retries_on_bad_json():
     with pytest.raises(RuntimeError, match="failed after"):
         evaluator.evaluate(_make_input())
     assert fake_llm.call_count == 2  # MAX_RETRIES = 2
+
+
+def test_retry_sends_repair_prompt():
+    """On retry, the prompt includes error context from the previous failure."""
+
+    class CapturingLLM(FakeEvalLLMClient):
+        def __init__(self):
+            super().__init__("not json")
+            self.prompts: list[str] = []
+
+        def complete(self, prompt, variables=None):
+            self.prompts.append(prompt)
+            return super().complete(prompt, variables)
+
+    fake_llm = CapturingLLM()
+    evaluator = RealEvaluator(llm=fake_llm)
+    with pytest.raises(RuntimeError):
+        evaluator.evaluate(_make_input())
+    # First attempt uses base prompt, second attempt has repair suffix.
+    assert "RETRY" not in fake_llm.prompts[0]
+    assert "RETRY" in fake_llm.prompts[1]
+    assert "could not be parsed" in fake_llm.prompts[1]
 
 
 def test_real_evaluator_retries_on_schema_violation():
@@ -184,3 +273,72 @@ def test_evaluator_output_rejects_score_out_of_range():
             confidence=0.5,
             model_answer="test",
         )
+
+
+# --- Transport error tests ---
+
+def _make_http_error(status_code: int) -> requests.HTTPError:
+    """Create a requests.HTTPError with a mock response."""
+    response = requests.models.Response()
+    response.status_code = status_code
+    return requests.HTTPError(response=response)
+
+
+class RateLimitLLM(FakeEvalLLMClient):
+    """Raises 429 on the first call, then returns valid JSON."""
+
+    def __init__(self):
+        super().__init__(VALID_EVAL_JSON)
+        self._first_call = True
+
+    def complete(self, prompt, variables=None):
+        self.call_count += 1
+        if self._first_call:
+            self._first_call = False
+            raise _make_http_error(429)
+        return super().complete(prompt, variables)
+
+
+@patch("agent.real_evaluator.time.sleep")  # don't actually sleep in tests
+def test_429_retries_with_backoff(mock_sleep):
+    """429 rate-limit triggers retry with backoff, then succeeds."""
+    fake_llm = RateLimitLLM()
+    evaluator = RealEvaluator(llm=fake_llm)
+    result = evaluator.evaluate(_make_input())
+    assert isinstance(result, EvaluatorOutput)
+    assert fake_llm.call_count == 2
+    mock_sleep.assert_called_once()  # backoff happened
+
+
+class AlwaysRateLimitLLM(FakeEvalLLMClient):
+    """Always raises 429."""
+
+    def complete(self, prompt, variables=None):
+        self.call_count += 1
+        raise _make_http_error(429)
+
+
+@patch("agent.real_evaluator.time.sleep")
+def test_429_exhausts_retries(mock_sleep):
+    """Persistent 429 fails after MAX_RETRIES with clear message."""
+    fake_llm = AlwaysRateLimitLLM()
+    evaluator = RealEvaluator(llm=fake_llm)
+    with pytest.raises(RuntimeError, match="failed after"):
+        evaluator.evaluate(_make_input())
+
+
+class ForbiddenLLM(FakeEvalLLMClient):
+    """Raises 403 — non-retryable."""
+
+    def complete(self, prompt, variables=None):
+        self.call_count += 1
+        raise _make_http_error(403)
+
+
+def test_403_fails_immediately():
+    """Non-retryable HTTP errors (401, 403) fail immediately, not after MAX_RETRIES."""
+    fake_llm = ForbiddenLLM()
+    evaluator = RealEvaluator(llm=fake_llm)
+    with pytest.raises(RuntimeError, match="not retryable"):
+        evaluator.evaluate(_make_input())
+    assert fake_llm.call_count == 1  # no retry
