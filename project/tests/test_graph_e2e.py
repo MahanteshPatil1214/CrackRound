@@ -1,4 +1,15 @@
-"""End-to-end: the graph runs a full interview with the mock evaluator."""
+"""End-to-end: the graph runs a full interview with the mock evaluator (Day 2).
+
+Scripted flow (backend/junior/medium, plan from plan.py):
+  A1 SHORT   -> weak topic1 -> follow_up
+  A2 MEDIUM  -> follow-up already used -> next_topic (topic1 avg 2.5 = weak)
+  A3..A6 CLEAN -> avg 3.0, correctness 3 -> next_topic each time
+  after A6, 5 main questions asked -> end
+
+CLEAN is a 10-39 word answer whose character length makes the mock's
+deterministic jitter land on scores {3,4,2,3}: average exactly 3.0 (not
+weak) and correctness 3 (below the probe threshold) - a "safe" answer.
+"""
 from __future__ import annotations
 
 from agent.graph import build_graph
@@ -8,6 +19,11 @@ from fakes import FakeLLMClient, run_scripted
 LONG_ANSWER = " ".join(["answer"] * 50)      # >= 40 words -> high score
 MEDIUM_ANSWER = " ".join(["example"] * 15)   # 10..39 words -> middle score
 SHORT_ANSWER = "too short"                    # < 10 words  -> low score
+CLEAN_ANSWER = " ".join(["example"] * 15) + " x"  # avg 3.0, correctness 3
+
+# The full six-answer script described in the module docstring.
+SCRIPT = [SHORT_ANSWER, MEDIUM_ANSWER, CLEAN_ANSWER, CLEAN_ANSWER,
+          CLEAN_ANSWER, CLEAN_ANSWER]
 
 
 def _inputs() -> dict:
@@ -20,30 +36,33 @@ def _inputs() -> dict:
     }
 
 
-def test_full_interview_runs_end_to_end() -> None:
-    """Five scripted answers produce five evaluated turns and a completed session."""
+def _run(answers: list[str]) -> tuple[dict, FakeLLMClient]:
+    """Run the graph with scripted answers; return (final state, llm fake)."""
     llm = FakeLLMClient()
     graph = build_graph(llm=llm, evaluator=MockEvaluator())
-    answers = [SHORT_ANSWER, MEDIUM_ANSWER, LONG_ANSWER, LONG_ANSWER, LONG_ANSWER]
+    return run_scripted(graph, _inputs(), answers), llm
 
-    final = run_scripted(graph, _inputs(), answers)
+
+def test_full_interview_runs_end_to_end() -> None:
+    """Six scripted answers produce a completed session with 5 main turns."""
+    final, llm = _run(SCRIPT)
 
     assert final["completed"] is True
-    assert final["turn_count"] == 5
-    assert len(final["history"]) == 5
-    assert all(turn.evaluation is not None for turn in final["history"])
+    mains = [t for t in final["history"] if not t.is_follow_up]
+    follow_ups = [t for t in final["history"] if t.is_follow_up]
+    assert len(final["history"]) == 6
+    assert len(mains) == 5          # max_main_questions respected
+    assert len(follow_ups) == 1     # exactly one follow-up in this script
+    assert all(t.evaluation is not None for t in final["history"])
     assert final["user_id"] == "test_user"
     assert final["session_id"] == "test_session"
-    assert len(llm.calls) == 5
+    # one opening question per main turn + one follow-up generation
+    assert len(llm.calls) == 6
 
 
 def test_low_score_triggers_follow_up_referencing_the_answer() -> None:
-    """The second question is a follow-up whose prompt contains answer #1."""
-    llm = FakeLLMClient()
-    graph = build_graph(llm=llm, evaluator=MockEvaluator())
-    answers = [SHORT_ANSWER, MEDIUM_ANSWER, LONG_ANSWER, LONG_ANSWER, LONG_ANSWER]
-
-    final = run_scripted(graph, _inputs(), answers)
+    """The follow-up prompt contains answer #1 and is marked follow-up mode."""
+    final, llm = _run(SCRIPT)
 
     assert final["history"][0].is_follow_up is False
     assert final["history"][1].is_follow_up is True
@@ -52,13 +71,79 @@ def test_low_score_triggers_follow_up_referencing_the_answer() -> None:
     assert SHORT_ANSWER in follow_up_call["prompt"]
 
 
+def test_decision_reason_is_recorded_for_verbose_mode() -> None:
+    """Every decide turn leaves a human-readable reason in the state."""
+    final, _ = _run(SCRIPT)
+
+    assert final["decision_reason"].strip()
+    assert final["decision"] == "end"
+    assert "5 main questions" in final["decision_reason"]
+
+
 def test_weak_topic_is_recorded_from_low_average() -> None:
-    """A topic averaged below the pass score shows up in weak_topics."""
-    graph = build_graph(llm=FakeLLMClient(), evaluator=MockEvaluator())
-    answers = [SHORT_ANSWER, MEDIUM_ANSWER, LONG_ANSWER, LONG_ANSWER, LONG_ANSWER]
+    """Only topic1 averages below the pass score (2.5); the rest sit at 3.0."""
+    final, _ = _run(SCRIPT)
 
-    final = run_scripted(graph, _inputs(), answers)
-
-    # (1.75 + 3.25) / 2 = 2.5 < pass_score 3.0
     assert final["weak_topics"] == ["programming_fundamentals"]
     assert final["scores"]["programming_fundamentals"] == 2.5
+
+
+def test_question_provenance_from_bank_and_generated() -> None:
+    """Bank hits store id + expected_points; bank misses are marked generated."""
+    final, _ = _run(SCRIPT)
+
+    first = final["history"][0]   # programming_fundamentals: in the bank
+    assert first.question_id.startswith("be_junior_medium_")
+    assert 3 <= len(first.expected_points) <= 5
+
+    third = final["history"][2]   # data_structures/junior/medium: not in bank
+    assert third.question_id == "generated"
+    assert third.expected_points == []
+
+    follow_up = final["history"][1]
+    assert follow_up.question_id == ""  # follow-ups carry no bank id
+
+
+def test_asked_questions_are_not_reused() -> None:
+    """No bank id appears twice in the history (exclude_ids works)."""
+    final, _ = _run(SCRIPT)
+
+    bank_ids = [
+        t.question_id
+        for t in final["history"]
+        if t.question_id and t.question_id != "generated"
+    ]
+    assert len(bank_ids) >= 3          # topics 1, 3, 4 came from the bank
+    assert len(bank_ids) == len(set(bank_ids))
+
+
+def test_empty_answer_is_skipped_and_interview_continues() -> None:
+    """An empty answer is not evaluated, never followed up, and moves on."""
+    final, _ = _run(["", CLEAN_ANSWER, CLEAN_ANSWER, CLEAN_ANSWER, CLEAN_ANSWER])
+
+    assert final["completed"] is True
+    assert final["history"][0].answer == ""
+    assert final["history"][0].evaluation is None
+    assert all(t.is_follow_up is False for t in final["history"])
+    assert final["weak_topics"] == []  # unevaluated topic1 cannot be weak
+
+
+def test_i_dont_know_never_gets_a_follow_up() -> None:
+    """A short 'I don't know' is scored but moves on without a probe."""
+    final, _ = _run(["I don't know", CLEAN_ANSWER, CLEAN_ANSWER,
+                     CLEAN_ANSWER, CLEAN_ANSWER])
+
+    assert final["completed"] is True
+    assert len(final["history"]) == 5
+    assert all(t.is_follow_up is False for t in final["history"])
+    assert final["history"][0].evaluation is not None  # still scored
+    assert final["weak_topics"] == ["programming_fundamentals"]
+
+
+def test_typed_end_finishes_without_scoring_that_turn() -> None:
+    """Answering 'end' completes the interview with no turn recorded."""
+    final, _ = _run(["end"])
+
+    assert final["completed"] is True
+    assert final.get("history", []) == []  # no turn was recorded
+    assert final["decision_reason"] == "candidate typed 'end'"

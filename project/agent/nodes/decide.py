@@ -1,45 +1,131 @@
-"""Decide node: follow_up, next_topic or end after each answer."""
+"""Decide node: follow_up, next_topic or end after each answer (Day 2 rules).
+
+Rules, in order (thresholds come from config/interview.yaml, never hard-coded):
+1. candidate typed "end"            -> end
+2. N main questions asked           -> end (follow-ups don't count)
+3. last turn has no evaluation      -> advance (empty answer or evaluator error)
+4. empty / "I don't know" answer    -> advance (never follow up aggressively)
+5. follow-up already asked on topic -> advance (max one per topic)
+6. topic average < min_topic_score  -> follow_up (weak answer)
+7. correctness >= probe_min         -> follow_up (good answer, probe deeper)
+8. otherwise                        -> next_topic (or end when plan is done)
+
+Every branch records ``decision_reason`` so --verbose can explain itself.
+"""
 from __future__ import annotations
 
 from typing import Callable
 
+from ..config_loader import InterviewConfig
 from ..state import InterviewState
+from ..text_utils import word_count
 
 
-def _advance(state: InterviewState) -> dict:
+def _advance(state: InterviewState, reason: str) -> dict:
     """Move to the next planned topic, or end if the plan is exhausted."""
     try:
         index = state.plan.index(state.current_topic)
     except ValueError:
         index = -1
     if index + 1 >= len(state.plan):
-        return {"decision": "end", "next_action": "end"}
+        return {
+            "decision": "end",
+            "next_action": "end",
+            "decision_reason": f"{reason}; plan exhausted",
+        }
     return {
         "decision": "next_topic",
         "next_action": "ask",
         "current_topic": state.plan[index + 1],
+        "decision_reason": reason,
     }
 
 
+def _is_unanswerable(answer: str, interview: InterviewConfig) -> bool:
+    """Empty answers and short "I don't know" replies never get a follow-up."""
+    text = answer.strip().lower()
+    if not text:
+        return True
+    if word_count(answer) > interview.answers.unknown_max_words:
+        return False
+    return any(pattern in text for pattern in interview.answers.unknown_patterns)
+
+
 def make_decide_node(
-    max_questions: int, pass_score: float
+    interview: InterviewConfig,
 ) -> Callable[[InterviewState], dict]:
-    """Build the decide node with interview limits from config/levels.yaml."""
+    """Build the decide node around the thresholds in config/interview.yaml."""
 
     def decide(state: InterviewState) -> dict:
-        """Day-1 rules: end after max_questions; one follow-up per topic when
-        the average score is below pass_score; otherwise next topic."""
-        if state.turn_count >= max_questions:
-            return {"decision": "end", "next_action": "end"}
+        """Choose follow_up / next_topic / end and explain the choice."""
+        if state.end_requested:
+            return {
+                "decision": "end",
+                "next_action": "end",
+                "decision_reason": "candidate typed 'end'",
+            }
+
+        main_count = sum(1 for turn in state.history if not turn.is_follow_up)
+        if main_count >= interview.max_main_questions:
+            return {
+                "decision": "end",
+                "next_action": "end",
+                "decision_reason": (
+                    f"{main_count} main questions asked "
+                    f"(max {interview.max_main_questions})"
+                ),
+            }
+
         if not state.history or state.history[-1].evaluation is None:
-            return _advance(state)
-        average = state.history[-1].evaluation.average()
+            return _advance(state, "no score for this turn (empty or unevaluated answer)")
+
+        last = state.history[-1]
+        if _is_unanswerable(last.answer, interview):
+            return _advance(
+                state, "empty or 'I don't know' answer - moving on without follow-up"
+            )
+
+        follow_up_cfg = interview.follow_up
         follow_up_done = any(
             turn.topic == state.current_topic and turn.is_follow_up
             for turn in state.history
         )
-        if average < pass_score and not follow_up_done:
-            return {"decision": "follow_up", "next_action": "ask"}
-        return _advance(state)
+        if follow_up_done:
+            return _advance(
+                state,
+                f"follow-up already asked on {state.current_topic} "
+                f"(max {follow_up_cfg.max_per_topic})",
+            )
+
+        topic_average = state.scores.get(
+            state.current_topic, last.evaluation.average()
+        )
+        if topic_average < follow_up_cfg.min_topic_score:
+            return {
+                "decision": "follow_up",
+                "next_action": "ask",
+                "decision_reason": (
+                    f"topic average {topic_average:.2f} < "
+                    f"{follow_up_cfg.min_topic_score} and no follow-up yet"
+                ),
+            }
+
+        correctness = last.evaluation.scores.get("correctness", 0)
+        if correctness >= follow_up_cfg.probe_min_correctness:
+            return {
+                "decision": "follow_up",
+                "next_action": "ask",
+                "decision_reason": (
+                    f"correctness {correctness} >= "
+                    f"{follow_up_cfg.probe_min_correctness} - probing deeper"
+                ),
+            }
+
+        return _advance(
+            state,
+            f"topic average {topic_average:.2f} >= "
+            f"{follow_up_cfg.min_topic_score} and correctness "
+            f"{correctness} < {follow_up_cfg.probe_min_correctness}",
+        )
 
     return decide

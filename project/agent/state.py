@@ -20,6 +20,15 @@ class Turn(BaseModel):
     is_follow_up: bool = Field(
         default=False, description="Whether this turn's question was a follow-up"
     )
+    # Day 2: question provenance ("" for follow-ups, "generated" when the bank
+    # had no match). Lets us exclude already-asked questions and analyse the bank.
+    question_id: str = Field(
+        default="", description="Bank question id, 'generated', or '' for follow-ups"
+    )
+    expected_points: list[str] = Field(
+        default_factory=list,
+        description="Grading points a good answer covers (bank questions only)",
+    )
 
 
 class InterviewState(BaseModel):
@@ -54,6 +63,14 @@ class InterviewState(BaseModel):
     current_question: str = Field(default="", description="Question waiting for an answer")
     current_topic: str = Field(default="", description="Topic of the current question")
     turn_count: int = Field(default=0, description="Number of questions asked so far")
+    # Day 2: provenance of the pending question; wait_for_answer copies these
+    # onto the Turn it appends to history.
+    current_question_id: str = Field(
+        default="", description="Bank id / 'generated' for the pending question"
+    )
+    current_expected_points: list[str] = Field(
+        default_factory=list, description="Expected points for the pending question"
+    )
 
     # --- internal control flow ---
     decision: Literal["start", "follow_up", "next_topic", "end"] = Field(
@@ -61,6 +78,13 @@ class InterviewState(BaseModel):
     )
     next_action: Literal["ask", "end"] = Field(
         default="ask", description="Router target after the decide node"
+    )
+    decision_reason: str = Field(
+        default="", description="Why decide chose this action (shown by --verbose)"
+    )
+    end_requested: bool = Field(
+        default=False,
+        description="Candidate typed 'end'; decide ends without scoring that turn",
     )
     is_follow_up: bool = Field(
         default=False, description="Whether current_question is a follow-up question"

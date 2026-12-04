@@ -1,0 +1,39 @@
+# Day 2 interview thresholds - the single source for every decide/follow-up
+# number. Loaded once by agent/config_loader.py; no thresholds live in Python.
+
+interview:
+  # End after this many MAIN questions (follow-ups do not count).
+  max_main_questions: 5
+  # Topic average below this is "weak" (evaluate node records weak_topics).
+  pass_score: 3.0
+
+  follow_up:
+    # Hard cap: at most one follow-up per topic.
+    max_per_topic: 1
+    # Rule A: topic average below this -> follow up (answer was weak).
+    min_topic_score: 3.0
+    # Rule B: correctness at or above this -> one deeper probe (answer was good).
+    probe_min_correctness: 4
+    # Type selection: correctness at or below this -> correct_gently.
+    correct_gently_max_correctness: 2
+    # Answer at or below this many words counts as vague -> clarify.
+    clarify_max_words: 12
+    # Link check: the follow-up must share an N-word phrase with the answer.
+    link_ngram: 3
+
+  answers:
+    # Truncate before any LLM call (evaluator input) ...
+    max_chars_for_evaluator: 4000
+    # ... and before quoting the answer back in follow-up prompts.
+    max_chars_for_context: 600
+    # Answers matching these (short) are "I don't know": score them, but never
+    # follow up aggressively - move on to the next topic.
+    unknown_patterns:
+      - "i don't know"
+      - "i dont know"
+      - "i do not know"
+      - "idk"
+      - "no idea"
+      - "not sure"
+    # Only answers of at most this many words can match the patterns above.
+    unknown_max_words: 8
