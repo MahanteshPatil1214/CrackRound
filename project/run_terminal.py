@@ -1,23 +1,30 @@
-"""Terminal runner for the interview loop (Day 1: text only, no UI).
+"""Terminal runner for the interview loop (Day 2: real loop, text only).
 
 Usage:
     cd project
-    python run_terminal.py
+    python run_terminal.py [--verbose]
 
 Pick a role, level and difficulty; answer each question in the console.
 Answers may span multiple lines or be pasted code - submit with an empty
-line (or /end); 'quit' on the first line stops early. The interview ends
-after 5 questions (config/levels.yaml) and prints a score summary.
+line (or /end); 'quit' on the first line stops early; typing 'end' as the
+answer ends the interview cleanly after that turn. The interview ends after
+max_main_questions (config/interview.yaml) and prints a score summary.
+
+--verbose prints after every answer: the scores, the decision taken and the
+reason for it. Normal mode shows only the conversation.
 """
 from __future__ import annotations
 
+import argparse
 import logging
 import sys
 import uuid
+from typing import Any
 
 from langgraph.types import Command
 
-from agent.graph import build_graph, load_levels_config
+from agent.config_loader import load_levels
+from agent.graph import build_graph
 from llm.client import get_llm_client
 
 USER_ID = "test_user"  # Day 1: single test user until login exists (Phase 2)
@@ -61,7 +68,7 @@ def read_answer() -> str | None:
     """
     print(
         "Your answer - empty line or /end submits; multi-line and pastes are fine; "
-        "'quit' stops:"
+        "'quit' stops; 'end' finishes the interview:"
     )
     lines: list[str] = []
     while True:
@@ -93,7 +100,24 @@ def choose(prompt_text: str, options: list[str]) -> str:
         print(f"Please pick one of: {', '.join(options)}")
 
 
-def run_interview(inputs: dict) -> dict:
+def _print_turn_detail(result: dict) -> None:
+    """--verbose: scores for the last turn plus the decision and its reason."""
+    history = result.get("history") or []
+    last = history[-1] if history else None
+    if last is not None and last.evaluation is not None:
+        ev = last.evaluation
+        breakdown = ", ".join(f"{k}={v}" for k, v in ev.scores.items())
+        print(f"  [verbose] score: {ev.average():.1f}/5 ({breakdown})")
+        print(f"  [verbose] feedback: {ev.feedback}")
+    elif last is not None:
+        print("  [verbose] score: not evaluated (empty answer or evaluator error)")
+    decision = result.get("decision", "")
+    reason = result.get("decision_reason", "")
+    if decision:
+        print(f"  [verbose] decision: {decision} - {reason}")
+
+
+def run_interview(inputs: dict, verbose: bool = False) -> dict:
     """Drive the graph in the console until it ends; return final state values."""
     graph = build_graph()
     config = {"configurable": {"thread_id": inputs["session_id"]}}
@@ -108,6 +132,8 @@ def run_interview(inputs: dict) -> dict:
             print("Ending the interview early.")
             break
         result = graph.invoke(Command(resume=answer), config)
+        if verbose:
+            _print_turn_detail(result)
         question_number += 1
     final = graph.get_state(config).values
     print_summary(final)
@@ -116,18 +142,26 @@ def run_interview(inputs: dict) -> dict:
 
 
 def print_summary(state: dict) -> None:
-    """Print per-question scores, feedback and the end-of-interview summary."""
+    """Print per-question scores and the end-of-interview summary.
+
+    The summary covers the average per criterion and the topics covered,
+    so the candidate leaves with a clear picture of the session.
+    """
     history = state.get("history", [])
     print("\n" + "=" * 60)
     header = "INTERVIEW COMPLETE" if state.get("completed") else "INTERVIEW ENDED EARLY"
     print(header)
     print("=" * 60)
     averages: list[float] = []
+    criterion_totals: dict[str, list[float]] = {}
+    topics: list[str] = []
     for index, turn in enumerate(history, 1):
         evaluation = turn.evaluation
         suffix = " (follow-up)" if turn.is_follow_up else ""
         print(f"\nQ{index} [{turn.topic}]{suffix}")
         print(f"  Q: {turn.question}")
+        if turn.topic not in topics:
+            topics.append(turn.topic)
         if evaluation is None:
             print("  Score: not evaluated")
             continue
@@ -135,9 +169,19 @@ def print_summary(state: dict) -> None:
         breakdown = ", ".join(f"{k}={v}" for k, v in evaluation.scores.items())
         print(f"  Score: {evaluation.average():.1f}/5 ({breakdown})")
         print(f"  Feedback: {evaluation.feedback}")
+        for criterion, value in evaluation.scores.items():
+            criterion_totals.setdefault(criterion, []).append(float(value))
+    print("\n--- Summary ---")
+    if criterion_totals:
+        per_criterion = ", ".join(
+            f"{name} {sum(vals) / len(vals):.1f}"
+            for name, vals in criterion_totals.items()
+        )
+        print(f"Average per criterion: {per_criterion}")
     if averages:
-        print(f"\nOverall: {sum(averages) / len(averages):.1f}/5 "
-              f"across {len(averages)} answers")
+        print(f"Overall: {sum(averages) / len(averages):.1f}/5 "
+              f"across {len(averages)} evaluated answers")
+    print(f"Topics covered: {', '.join(topics) if topics else 'none'}")
     weak = state.get("weak_topics", [])
     print(f"Weak topics: {', '.join(weak) if weak else 'none below the pass score'}")
     print(f"Session: user_id={state.get('user_id')} "
@@ -153,17 +197,24 @@ def print_token_usage() -> None:
           f"{prompt_total} prompt + {completion_total} completion")
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     """Ask for role, level and difficulty, then run one full interview."""
     configure_stdout()
     logging.basicConfig(level=logging.INFO, format="%(name)s: %(message)s")
-    config = load_levels_config()
-    print("=== CrackRound mock interview (Day 1) ===")
+    parser = argparse.ArgumentParser(description="Run one mock interview in the terminal.")
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="print scores and the decision after every answer",
+    )
+    args = parser.parse_args(argv)
+    levels = load_levels()
+    print("=== CrackRound mock interview (Day 2) ===")
     role = choose("Pick a role", ROLES)
-    level = choose("Pick a level", list(config["levels"]))
-    difficulty = choose("Pick a difficulty", list(config["difficulties"]))
+    level = choose("Pick a level", list(levels.levels))
+    difficulty = choose("Pick a difficulty", list(levels.difficulties))
     session_id = f"sess_{uuid.uuid4().hex[:8]}"
-    inputs = {
+    inputs: dict[str, Any] = {
         "role": role,
         "level": level,
         "difficulty": difficulty,
@@ -171,7 +222,7 @@ def main() -> None:
         "session_id": session_id,
     }
     print(f"\nuser_id={USER_ID} session_id={session_id}")
-    run_interview(inputs)
+    run_interview(inputs, verbose=args.verbose)
 
 
 if __name__ == "__main__":

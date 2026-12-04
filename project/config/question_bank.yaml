@@ -1,0 +1,444 @@
+version: "1.0"
+description: >-
+  Question bank for the agentic mock-interview engine, covering backend and
+  frontend roles across fresher, junior and mid levels with graded answer points.
+questions:
+  - id: be_fresher_easy_01
+    role: backend
+    level: fresher
+    difficulty: easy
+    topic: databases_sql
+    text: "What is a primary key and why does a table need one?"
+    expected_points:
+      - "uniquely identifies each row"
+      - "primary key cannot be NULL"
+      - "used to reference other tables"
+  - id: be_fresher_easy_02
+    role: backend
+    level: fresher
+    difficulty: easy
+    topic: data_structures
+    text: "Explain the difference between a stack and a queue with an example."
+    expected_points:
+      - "stack is last in first out"
+      - "queue is first in first out"
+      - "stack uses push and pop"
+      - "queue uses enqueue and dequeue"
+  - id: be_fresher_easy_03
+    role: backend
+    level: fresher
+    difficulty: easy
+    topic: rest_apis
+    text: "What does it mean for an API to be RESTful?"
+    expected_points:
+      - "uses HTTP methods for actions"
+      - "stateless client-server requests"
+      - "resources addressed by unique URLs"
+      - "returns JSON representations"
+  - id: be_fresher_medium_01
+    role: backend
+    level: fresher
+    difficulty: medium
+    topic: databases_sql
+    text: "How would you find the second highest salary from an employee table?"
+    expected_points:
+      - "sort salary descending first"
+      - "use LIMIT 1 OFFSET 1"
+      - "alternative with MAX subquery"
+      - "handle tied duplicate salaries"
+  - id: be_fresher_medium_02
+    role: backend
+    level: fresher
+    difficulty: medium
+    topic: data_structures
+    text: "What is a hash map and how does it give fast lookups?"
+    expected_points:
+      - "hash function maps key to index"
+      - "average lookup is constant time"
+      - "collisions resolved by chaining"
+      - "degrades to linear search worst case"
+  - id: be_fresher_hard_01
+    role: backend
+    level: fresher
+    difficulty: hard
+    topic: programming_fundamentals
+    text: "If two threads increment the same counter, why can the result be wrong?"
+    expected_points:
+      - "read modify write is not atomic"
+      - "interleaved threads lose updates"
+      - "fix with locks or atomics"
+      - "result depends on thread timing"
+  - id: be_fresher_hard_02
+    role: backend
+    level: fresher
+    difficulty: hard
+    topic: databases_sql
+    text: "Why does a WHERE clause using equals NULL return no rows in SQL?"
+    expected_points:
+      - "NULL equals nothing in SQL"
+      - "comparison with NULL returns unknown"
+      - "use IS NULL instead"
+      - "NULL equals NULL also returns unknown"
+  - id: be_junior_easy_01
+    role: backend
+    level: junior
+    difficulty: easy
+    topic: databases_sql
+    text: "How do indexes speed up queries, and when do they not help?"
+    expected_points:
+      - "B-tree keeps keys sorted"
+      - "avoids full table scan"
+      - "helps equality and range filters"
+      - "slows down inserts and updates"
+  - id: be_junior_easy_02
+    role: backend
+    level: junior
+    difficulty: easy
+    topic: programming_fundamentals
+    text: "What is the difference between a process and a thread?"
+    expected_points:
+      - "threads share the same memory"
+      - "processes have separate address spaces"
+      - "thread switch is cheaper"
+      - "process crash does not affect others"
+  - id: be_junior_medium_01
+    role: backend
+    level: junior
+    difficulty: medium
+    topic: rest_apis
+    text: "What is the difference between a 401 and a 403 response?"
+    expected_points:
+      - "401 means not authenticated"
+      - "403 means authenticated but forbidden"
+      - "401 carries WWW-Authenticate header"
+      - "403 means user lacks permission"
+  - id: be_junior_medium_02
+    role: backend
+    level: junior
+    difficulty: medium
+    topic: databases_sql
+    text: "My JOIN query returns duplicate rows unexpectedly, how do you debug it?"
+    expected_points:
+      - "join condition may be wrong"
+      - "missing predicate causes row fan-out"
+      - "check rows after each join"
+      - "deduplicate with GROUP BY"
+  - id: be_junior_medium_03
+    role: backend
+    level: junior
+    difficulty: medium
+    topic: programming_fundamentals
+    text: "What is a deadlock and how would you prevent it?"
+    expected_points:
+      - "circular wait between threads"
+      - "acquire locks in fixed order"
+      - "add timeouts to lock waits"
+      - "keep critical sections short"
+  - id: be_junior_hard_01
+    role: backend
+    level: junior
+    difficulty: hard
+    topic: rest_apis
+    text: "How do you secure a JWT used by a browser-based app?"
+    expected_points:
+      - "store token in httpOnly cookie"
+      - "use short lived access tokens"
+      - "sign with RS256 or strong secret"
+      - "verify signature and expiry claims"
+  - id: be_junior_hard_02
+    role: backend
+    level: junior
+    difficulty: hard
+    topic: system_design_basics
+    text: "Our API started timing out behind a load balancer, how do you find the cause?"
+    expected_points:
+      - "check backend health and error logs"
+      - "distinguish 502 and 504 responses"
+      - "watch connection pool saturation"
+      - "trace the request across services"
+  - id: be_mid_easy_01
+    role: backend
+    level: mid
+    difficulty: easy
+    topic: data_structures
+    text: "When would you choose an array over a linked list?"
+    expected_points:
+      - "arrays give constant time indexing"
+      - "linked lists make inserts cheap"
+      - "arrays have better cache locality"
+      - "choose by access pattern"
+  - id: be_mid_medium_01
+    role: backend
+    level: mid
+    difficulty: medium
+    topic: databases_sql
+    text: "Should you add an index for every column used in a WHERE clause?"
+    expected_points:
+      - "each index slows every write"
+      - "composite index column order matters"
+      - "duplicate similar indexes waste space"
+      - "verify with EXPLAIN plans"
+  - id: be_mid_medium_02
+    role: backend
+    level: mid
+    difficulty: medium
+    topic: rest_apis
+    text: "How do you version a public REST API without breaking existing clients?"
+    expected_points:
+      - "version in URL path or header"
+      - "deprecate old versions gradually"
+      - "only add fields, never break"
+      - "announce changes with changelog"
+  - id: be_mid_hard_01
+    role: backend
+    level: mid
+    difficulty: hard
+    topic: system_design_basics
+    text: "How would you add caching to a read-heavy service without serving stale data?"
+    expected_points:
+      - "cache aside with short TTL"
+      - "invalidate cache on data writes"
+      - "use Redis or Memcached store"
+      - "guard against cache stampede"
+  - id: be_mid_hard_02
+    role: backend
+    level: mid
+    difficulty: hard
+    topic: programming_fundamentals
+    text: "How do you decide the thread pool size for CPU-bound versus IO-bound work?"
+    expected_points:
+      - "CPU bound pools match core count"
+      - "IO bound pools can be larger"
+      - "too many threads cause context switching"
+      - "tune by queue depth and latency"
+  - id: be_mid_hard_03
+    role: backend
+    level: mid
+    difficulty: hard
+    topic: system_design_basics
+    text: "How would you enforce rate limits consistently across many servers?"
+    expected_points:
+      - "shared counters in Redis"
+      - "sliding window beats fixed window"
+      - "return 429 with Retry-After"
+      - "combine global and per-user limits"
+  - id: fe_fresher_easy_01
+    role: frontend
+    level: fresher
+    difficulty: easy
+    topic: javascript_basics
+    text: "What is the difference between == and === in JavaScript?"
+    expected_points:
+      - "=== checks value and type"
+      - "== allows type coercion"
+      - "empty string equals zero loosely"
+      - "always prefer strict equality"
+  - id: fe_fresher_easy_02
+    role: frontend
+    level: fresher
+    difficulty: easy
+    topic: css_layout
+    text: "What is the CSS box model?"
+    expected_points:
+      - "content padding border and margin"
+      - "box-sizing changes width calculation"
+      - "border-box includes padding and border"
+      - "default is content-box"
+  - id: fe_fresher_easy_03
+    role: frontend
+    level: fresher
+    difficulty: easy
+    topic: react_basics
+    text: "What is a React component and how does it get its data?"
+    expected_points:
+      - "reusable function that returns JSX"
+      - "receives data through props"
+      - "state makes rendering dynamic"
+      - "re-renders when props or state change"
+  - id: fe_fresher_medium_01
+    role: frontend
+    level: fresher
+    difficulty: medium
+    topic: dom_events
+    text: "What is event bubbling and how do you stop it?"
+    expected_points:
+      - "events bubble up the DOM"
+      - "use stopPropagation to halt bubbling"
+      - "capture phase fires before target"
+      - "delegation relies on bubbling"
+  - id: fe_fresher_medium_02
+    role: frontend
+    level: fresher
+    difficulty: medium
+    topic: javascript_basics
+    text: "What is a closure in JavaScript?"
+    expected_points:
+      - "function remembers its outer variables"
+      - "inner function outlives outer scope"
+      - "enables private counters and callbacks"
+      - "causes stale values in loops"
+  - id: fe_fresher_hard_01
+    role: frontend
+    level: fresher
+    difficulty: hard
+    topic: javascript_basics
+    text: "Why does typeof null return the string object in JavaScript?"
+    expected_points:
+      - "legacy quirk from first implementation"
+      - "typeof cannot detect null"
+      - "check null with === null"
+      - "objects also return object"
+  - id: fe_fresher_hard_02
+    role: frontend
+    level: fresher
+    difficulty: hard
+    topic: async_javascript
+    text: "Why does setTimeout with a zero delay not run immediately?"
+    expected_points:
+      - "delay is clamped to minimum"
+      - "waits for call stack to empty"
+      - "queued as a macrotask"
+      - "runs after current synchronous code"
+  - id: fe_junior_easy_01
+    role: frontend
+    level: junior
+    difficulty: easy
+    topic: css_layout
+    text: "When would you use Flexbox instead of Grid?"
+    expected_points:
+      - "flexbox handles one dimensional layout"
+      - "grid handles two dimensional layout"
+      - "flex suits navigation and rows"
+      - "grid suits page level layout"
+  - id: fe_junior_easy_02
+    role: frontend
+    level: junior
+    difficulty: easy
+    topic: react_basics
+    text: "What is a React hook and what does useState do?"
+    expected_points:
+      - "adds state to function components"
+      - "setter call triggers re-render"
+      - "initial value passed on mount"
+      - "state stays private to component"
+  - id: fe_junior_medium_01
+    role: frontend
+    level: junior
+    difficulty: medium
+    topic: async_javascript
+    text: "Why does await inside forEach not wait for each iteration to finish?"
+    expected_points:
+      - "forEach ignores returned promises"
+      - "for...of waits for each promise"
+      - "Promise.all runs them together"
+      - "async forEach finishes immediately"
+  - id: fe_junior_medium_02
+    role: frontend
+    level: junior
+    difficulty: medium
+    topic: dom_events
+    text: "What is the difference between reflow and repaint?"
+    expected_points:
+      - "reflow recalculates element layout"
+      - "repaint only redraws pixels"
+      - "reflow costs much more time"
+      - "batch reads and writes together"
+  - id: fe_junior_medium_03
+    role: frontend
+    level: junior
+    difficulty: medium
+    topic: javascript_basics
+    text: "How would you unit test a plain JavaScript function?"
+    expected_points:
+      - "cover normal and edge cases"
+      - "assert return values directly"
+      - "use Jest or Vitest"
+      - "keep tests independent and fast"
+  - id: fe_junior_hard_01
+    role: frontend
+    level: junior
+    difficulty: hard
+    topic: react_basics
+    text: "How do you test a React component that responds to user clicks?"
+    expected_points:
+      - "query elements by accessible role"
+      - "simulate events with userEvent"
+      - "assert on visible rendered output"
+      - "mock network requests"
+  - id: fe_junior_hard_02
+    role: frontend
+    level: junior
+    difficulty: hard
+    topic: dom_events
+    text: "The page feels laggy while scrolling, how do you find the cause?"
+    expected_points:
+      - "expensive listeners run every frame"
+      - "check forced synchronous layout"
+      - "inspect long tasks in profiler"
+      - "prefer passive scroll listeners"
+  - id: fe_mid_easy_01
+    role: frontend
+    level: mid
+    difficulty: easy
+    topic: async_javascript
+    text: "Explain how the JavaScript event loop works."
+    expected_points:
+      - "call stack runs synchronously"
+      - "microtasks run before macrotasks"
+      - "promises resolve as microtasks"
+      - "event loop picks next task"
+  - id: fe_mid_medium_01
+    role: frontend
+    level: mid
+    difficulty: medium
+    topic: css_layout
+    text: "How does specificity work when two CSS rules match the same element?"
+    expected_points:
+      - "inline styles beat id selectors"
+      - "id beats class beats element"
+      - "!important overrides normal rules"
+      - "source order breaks ties"
+  - id: fe_mid_medium_02
+    role: frontend
+    level: mid
+    difficulty: medium
+    topic: dom_events
+    text: "How do you prevent memory leaks in a long-lived single page app?"
+    expected_points:
+      - "remove listeners on unmount"
+      - "clear intervals and timeouts"
+      - "avoid detached DOM references"
+      - "avoid growing global caches"
+  - id: fe_mid_hard_01
+    role: frontend
+    level: mid
+    difficulty: hard
+    topic: react_basics
+    text: "When do you lift state up instead of using a state library like Redux?"
+    expected_points:
+      - "lift state only when shared"
+      - "context re-renders all consumers"
+      - "Redux adds devtools and boilerplate"
+      - "keep local state where possible"
+  - id: fe_mid_hard_02
+    role: frontend
+    level: mid
+    difficulty: hard
+    topic: async_javascript
+    text: "What is the difference between debounce and throttle, and when do you use each?"
+    expected_points:
+      - "debounce waits for quiet period"
+      - "throttle fires at fixed interval"
+      - "debounce suits search inputs"
+      - "throttle suits scroll handlers"
+  - id: fe_mid_hard_03
+    role: frontend
+    level: mid
+    difficulty: hard
+    topic: css_layout
+    text: "How would you make a desktop layout work on mobile without breaking it?"
+    expected_points:
+      - "mobile first base styles"
+      - "use min width media queries"
+      - "prefer relative units over pixels"
+      - "test across common breakpoints"
