@@ -105,7 +105,7 @@ project/
   formats criteria for prompt injection.
 - **Technical concept rubric** (`rubrics/technical_concept.yaml`): correctness,
   depth, examples, clarity — each scored 1-5 with explicit definitions.
-- **Test set v1** (`evals/test_set_v1.json`): 15 hand-made Q&A pairs (5 good,
+- **Sample QA set** (`evals/sample_qa.json`): 15 hand-made Q&A pairs (5 good,
   5 average, 5 bad) across backend topics with expected score ranges.
 - **SQLite memory** (`memory/sqlite_store.py`): persistent storage for answers,
   sessions, and weak-topic tracking. Implements `MemoryProtocol`.

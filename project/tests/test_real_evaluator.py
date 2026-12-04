@@ -292,9 +292,9 @@ class RateLimitLLM(FakeEvalLLMClient):
         self._first_call = True
 
     def complete(self, prompt, variables=None):
-        self.call_count += 1
         if self._first_call:
             self._first_call = False
+            self.call_count += 1
             raise _make_http_error(429)
         return super().complete(prompt, variables)
 
