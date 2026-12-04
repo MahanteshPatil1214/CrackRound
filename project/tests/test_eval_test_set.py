@@ -1,4 +1,4 @@
-"""Tests that the hand-made test set (evals/test_set_v1.json) is well-formed.
+"""Tests that the hand-made test set (evals/sample_qa.json) is well-formed.
 
 This validates the structure of the test data itself, not evaluator output.
 """
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-TEST_SET_PATH = Path(__file__).resolve().parents[1] / "evals" / "test_set_v1.json"
+TEST_SET_PATH = Path(__file__).resolve().parents[1] / "evals" / "sample_qa.json"
 
 
 @pytest.fixture(scope="module")
