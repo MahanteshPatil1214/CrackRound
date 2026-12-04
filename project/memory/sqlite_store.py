@@ -18,13 +18,16 @@ WEAK_TOPIC_THRESHOLD = 3.0
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS sessions (
-    session_id   TEXT PRIMARY KEY,
-    user_id      TEXT NOT NULL,
-    role         TEXT NOT NULL,
-    level        TEXT NOT NULL,
-    difficulty   TEXT NOT NULL,
-    created_at   TEXT NOT NULL DEFAULT (datetime('now')),
-    completed    INTEGER NOT NULL DEFAULT 0
+    session_id            TEXT PRIMARY KEY,
+    user_id               TEXT NOT NULL,
+    role                  TEXT NOT NULL,
+    level                 TEXT NOT NULL,
+    difficulty            TEXT NOT NULL,
+    created_at            TEXT NOT NULL DEFAULT (datetime('now')),
+    completed             INTEGER NOT NULL DEFAULT 0,
+    total_prompt_tokens   INTEGER NOT NULL DEFAULT 0,
+    total_completion_tokens INTEGER NOT NULL DEFAULT 0,
+    total_cost            REAL NOT NULL DEFAULT 0.0
 );
 
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
@@ -46,6 +49,19 @@ CREATE TABLE IF NOT EXISTS answers (
 CREATE INDEX IF NOT EXISTS idx_answers_user ON answers(user_id);
 CREATE INDEX IF NOT EXISTS idx_answers_session ON answers(session_id);
 CREATE INDEX IF NOT EXISTS idx_answers_topic ON answers(user_id, topic);
+
+CREATE TABLE IF NOT EXISTS llm_calls (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id         TEXT NOT NULL REFERENCES sessions(session_id),
+    call_type          TEXT NOT NULL DEFAULT '',
+    model              TEXT NOT NULL DEFAULT '',
+    prompt_tokens      INTEGER NOT NULL DEFAULT 0,
+    completion_tokens  INTEGER NOT NULL DEFAULT 0,
+    cost               REAL NOT NULL DEFAULT 0.0,
+    created_at         TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_llm_calls_session ON llm_calls(session_id);
 """
 
 
@@ -69,8 +85,25 @@ class SQLiteMemory:
         self._init_schema()
 
     def _init_schema(self) -> None:
-        """Create tables and indexes if they don't exist."""
+        """Create tables and indexes if they don't exist.
+
+        Also runs lightweight migrations for columns added after Day 1
+        (ALTER TABLE is a no-op if the column already exists in SQLite,
+        so we catch and ignore the 'duplicate column' error).
+        """
         self._conn.executescript(SCHEMA_SQL)
+        # Migrate existing DBs: add token/cost columns to sessions.
+        for col, typedef in [
+            ("total_prompt_tokens", "INTEGER NOT NULL DEFAULT 0"),
+            ("total_completion_tokens", "INTEGER NOT NULL DEFAULT 0"),
+            ("total_cost", "REAL NOT NULL DEFAULT 0.0"),
+        ]:
+            try:
+                self._conn.execute(
+                    f"ALTER TABLE sessions ADD COLUMN {col} {typedef}"
+                )
+            except sqlite3.OperationalError:
+                pass  # column already exists
         self._conn.commit()
 
     def close(self) -> None:
@@ -211,3 +244,86 @@ class SQLiteMemory:
             (user_id,),
         ).fetchall()
         return {row["topic"]: round(row["avg_score"], 2) for row in rows}
+
+    # --- Token / cost logging ---
+
+    def log_llm_call(
+        self,
+        session_id: str,
+        call_type: str,
+        model: str,
+        prompt_tokens: int,
+        completion_tokens: int,
+        cost: float = 0.0,
+    ) -> None:
+        """Record one LLM call and update the session-level totals.
+
+        Parameters
+        ----------
+        session_id : str
+            The session this call belongs to.
+        call_type : str
+            What produced the call — ``"evaluator"`` or ``"interviewer"``.
+        model : str
+            Model identifier returned by the provider.
+        prompt_tokens, completion_tokens : int
+            Token counts from the provider's usage response.
+        cost : float
+            Estimated cost in USD (caller computes from a rate table).
+        """
+        self._conn.execute(
+            """INSERT INTO llm_calls
+               (session_id, call_type, model, prompt_tokens, completion_tokens, cost)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (session_id, call_type, model, prompt_tokens, completion_tokens, cost),
+        )
+        self._conn.execute(
+            """UPDATE sessions
+               SET total_prompt_tokens     = total_prompt_tokens + ?,
+                   total_completion_tokens  = total_completion_tokens + ?,
+                   total_cost              = total_cost + ?
+               WHERE session_id = ?""",
+            (prompt_tokens, completion_tokens, cost, session_id),
+        )
+        self._conn.commit()
+
+    def get_session_cost(self, session_id: str) -> dict:
+        """Return token/cost summary for a session.
+
+        Returns a dict with keys: total_prompt_tokens, total_completion_tokens,
+        total_cost, call_count.
+        """
+        row = self._conn.execute(
+            """SELECT total_prompt_tokens, total_completion_tokens, total_cost
+               FROM sessions WHERE session_id = ?""",
+            (session_id,),
+        ).fetchone()
+        if row is None:
+            return {
+                "total_prompt_tokens": 0,
+                "total_completion_tokens": 0,
+                "total_cost": 0.0,
+                "call_count": 0,
+            }
+        call_count = self._conn.execute(
+            "SELECT COUNT(*) FROM llm_calls WHERE session_id = ?",
+            (session_id,),
+        ).fetchone()[0]
+        return {
+            "total_prompt_tokens": row["total_prompt_tokens"],
+            "total_completion_tokens": row["total_completion_tokens"],
+            "total_cost": row["total_cost"],
+            "call_count": call_count,
+        }
+
+    def get_session_calls(self, session_id: str) -> list[dict]:
+        """Return all LLM calls for a session, ordered by time."""
+        rows = self._conn.execute(
+            """SELECT call_type, model, prompt_tokens, completion_tokens,
+                      cost, created_at
+               FROM llm_calls
+               WHERE session_id = ?
+               ORDER BY id ASC""",
+            (session_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
