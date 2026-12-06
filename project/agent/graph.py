@@ -27,18 +27,21 @@ from .state import InterviewState, Turn
 
 
 def build_graph(
-    llm: LLMClient | None = None, evaluator: EvaluatorProtocol | None = None
+    llm: LLMClient | None = None,
+    evaluator: EvaluatorProtocol | None = None,
+    memory: object | None = None,
 ) -> CompiledStateGraph:
     """Build the compiled interview graph.
 
     ``llm`` and ``evaluator`` are injectable for tests; defaults come from
     .env (LLM_PROVIDER for the client, EVALUATOR=mock|real for the scorer).
+    ``memory`` is an optional store with ``log_llm_call()`` for token logging.
     A MemorySaver checkpointer backs LangGraph's interrupt() handshake.
     """
     levels: LevelsFile = load_levels()
     interview: InterviewConfig = load_interview()
     llm = llm or get_llm_client()
-    evaluator = evaluator or evaluate_nodes.load_evaluator()
+    evaluator = evaluator or evaluate_nodes.load_evaluator(memory=memory)
 
     graph: StateGraph = StateGraph(InterviewState)
     graph.add_node("plan", plan_nodes.plan)
