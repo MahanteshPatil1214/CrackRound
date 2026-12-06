@@ -102,8 +102,11 @@ class SQLiteMemory:
                 self._conn.execute(
                     f"ALTER TABLE sessions ADD COLUMN {col} {typedef}"
                 )
-            except sqlite3.OperationalError:
-                pass  # column already exists
+            except sqlite3.OperationalError as exc:
+                if "duplicate column" in str(exc).lower():
+                    pass  # column already exists — expected on re-open
+                else:
+                    raise
         self._conn.commit()
 
     def close(self) -> None:
