@@ -201,3 +201,14 @@ class TestTokenCostLogging:
         assert mem.get_session_cost("s2")["total_prompt_tokens"] == 200
         assert len(mem.get_session_calls("s1")) == 1
         assert len(mem.get_session_calls("s2")) == 1
+
+    def test_log_to_missing_session_raises_integrity_error(self, mem: SQLiteMemory):
+        """log_llm_call for a nonexistent session raises IntegrityError (FK).
+
+        In production, _log_usage() catches this silently so evaluation is
+        never interrupted by a logging failure. This test documents that the
+        DB enforces the FK constraint — the caller must handle the error.
+        """
+        import sqlite3
+        with pytest.raises(sqlite3.IntegrityError):
+            mem.log_llm_call("no_such_session", "evaluator", "m1", 100, 50)
