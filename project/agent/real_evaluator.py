@@ -31,6 +31,17 @@ RATE_LIMIT_BACKOFF = [2.0, 5.0]
 # Prompt template for the evaluator.
 EVALUATOR_PROMPT_FILE = "evaluator_v1.md"
 
+# Rough cost-per-token rates (USD) for supported providers. These are
+# approximate and will drift as providers change pricing — good enough for
+# budgeting visibility until a proper billing service exists.
+COST_PER_TOKEN: dict[str, dict[str, float]] = {
+    # Groq free tier: $0 for now, but we log tokens for quota awareness.
+    "groq": {"prompt": 0.0, "completion": 0.0},
+    # OpenAI gpt-4o-mini as a rough fallback.
+    "openai": {"prompt": 0.15e-6, "completion": 0.60e-6},
+}
+DEFAULT_COST_RATE = {"prompt": 0.0, "completion": 0.0}
+
 # Appended to the prompt on retry so the LLM can fix its output.
 REPAIR_SUFFIX = (
     "\n\n--- RETRY ---\n"
@@ -124,12 +135,19 @@ class RealEvaluator:
         self._temperature: float | None = float(_eval_temp) if _eval_temp else None
 
     def _log_usage(self, usage) -> None:
-        """Log an LLM call's token usage to the memory store if configured."""
+        """Log an LLM call's token usage and estimated cost to the memory store."""
         if self._memory is None or self._session_id is None:
             return
         log_fn = getattr(self._memory, "log_llm_call", None)
         if log_fn is None:
             return
+        # Estimate cost from the rate table (defaults to 0.0 for unknown providers).
+        provider = getattr(self.llm, "provider", "")
+        rates = COST_PER_TOKEN.get(provider, DEFAULT_COST_RATE)
+        cost = (
+            usage.prompt_tokens * rates["prompt"]
+            + usage.completion_tokens * rates["completion"]
+        )
         try:
             log_fn(
                 session_id=self._session_id,
@@ -137,6 +155,7 @@ class RealEvaluator:
                 model=usage.model,
                 prompt_tokens=usage.prompt_tokens,
                 completion_tokens=usage.completion_tokens,
+                cost=round(cost, 8),
             )
         except Exception:
             logger.debug("Failed to log evaluator LLM usage", exc_info=True)
