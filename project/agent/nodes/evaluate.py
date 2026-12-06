@@ -23,11 +23,15 @@ logger = logging.getLogger("agent.nodes.evaluate")
 DEFAULT_RUBRIC_TYPE = "technical_concept"
 
 
-def load_evaluator(name: str | None = None) -> EvaluatorProtocol:
+def load_evaluator(name: str | None = None, memory: object | None = None) -> EvaluatorProtocol:
     """Pick the evaluator from EVALUATOR env ('mock' or 'real').
 
     Dev B's real evaluator plugs in as ``agent/real_evaluator.py`` exposing a
     ``RealEvaluator`` class - the graph never changes.
+
+    When ``memory`` is provided (a store with ``log_llm_call``), it is passed
+    to the real evaluator for per-call token logging. ``session_id`` is set
+    per-turn by the evaluate node (it comes from runtime state, not config).
     """
     import os
 
@@ -41,7 +45,7 @@ def load_evaluator(name: str | None = None) -> EvaluatorProtocol:
             raise RuntimeError(
                 "EVALUATOR=real but agent/real_evaluator.py does not exist"
             ) from exc
-        return RealEvaluator()
+        return RealEvaluator(memory=memory)
     raise ValueError(f"Unknown EVALUATOR {chosen!r} (use 'mock' or 'real')")
 
 
@@ -70,6 +74,9 @@ def make_evaluate_node(
             logger.info("Empty answer on turn %d - skipping evaluation", len(state.history))
             return {}
         answer = truncate(last.answer, interview.answers.max_chars_for_evaluator)
+        # Set session_id for token logging (RealEvaluator only; harmless no-op for mock).
+        if hasattr(evaluator, "_session_id"):
+            evaluator._session_id = state.session_id
         try:
             output = evaluator.evaluate(
                 EvaluatorInput(

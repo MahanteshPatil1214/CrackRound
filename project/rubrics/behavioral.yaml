@@ -1,0 +1,40 @@
+# Behavioral / HR Rubric
+# Used by the evaluator to score answers to behavioral and HR questions.
+# Three criteria, each scored 1-5 with explicit definitions per score.
+# Covers questions like "Tell me about yourself", "Describe a time you
+# led a project", "Why do you want to work here?", etc.
+
+rubric_type: behavioral
+description: >-
+  Scores a candidate's answer to a behavioral or HR interview question
+  (e.g. "Tell me about yourself", "Describe a challenge you overcame",
+  "Why should we hire you?"). Looks for structured storytelling,
+  personal ownership, and concrete specifics rather than technical depth.
+
+criteria:
+  structure:
+    description: "Is the answer organised with a clear arc (setup → action → result)?"
+    scores:
+      1: "Stream of consciousness; no discernible structure; jumps between topics randomly."
+      2: "Has a beginning and end but the middle wanders; listener has to piece the story together."
+      3: "Follows a rough STAR or chronological order; the arc is there but transitions are clunky."
+      4: "Clean setup → action → result flow; easy to follow with no backtracking needed."
+      5: "Tight narrative arc with a hook opening and a crisp takeaway; feels rehearsed in a good way."
+
+  ownership:
+    description: "Does the candidate show personal agency and accountability?"
+    scores:
+      1: "Entirely passive voice or 'we did X'; impossible to tell what the candidate personally did."
+      2: "Mentions being part of the work but credits the team for every decision and outcome."
+      3: "Claims a clear role ('I was responsible for…') but doesn't describe personal decisions or trade-offs."
+      4: "Describes specific decisions they made, why, and what they would do differently; takes credit and blame."
+      5: "Strong first-person agency throughout; owns mistakes openly; shows growth from the experience."
+
+  specificity:
+    description: "Does the candidate use concrete details rather than vague generalities?"
+    scores:
+      1: "Entirely abstract ('I'm a hard worker', 'I like challenges'); no names, numbers, or scenarios."
+      2: "One or two generic details ('a project at my last company') but nothing verifiable or vivid."
+      3: "Names a real project, tool, or metric but stays surface-level ('we improved performance by a lot')."
+      4: "Includes specific numbers, timelines, tech choices, or stakeholder names that make the story credible."
+      5: "Rich, verifiable details woven naturally into the narrative; the interviewer can picture the scene."

@@ -26,6 +26,7 @@ from langgraph.types import Command
 from agent.config_loader import load_levels
 from agent.graph import build_graph
 from llm.client import get_llm_client
+from memory.sqlite_store import SQLiteMemory
 
 USER_ID = "test_user"  # Day 1: single test user until login exists (Phase 2)
 
@@ -119,7 +120,15 @@ def _print_turn_detail(result: dict) -> None:
 
 def run_interview(inputs: dict, verbose: bool = False) -> dict:
     """Drive the graph in the console until it ends; return final state values."""
-    graph = build_graph()
+    memory = SQLiteMemory()
+    memory.create_session(
+        session_id=inputs["session_id"],
+        user_id=inputs["user_id"],
+        role=inputs.get("role", ""),
+        level=inputs.get("level", ""),
+        difficulty=inputs.get("difficulty", ""),
+    )
+    graph = build_graph(memory=memory)
     config = {"configurable": {"thread_id": inputs["session_id"]}}
     result = graph.invoke(inputs, config)
     question_number = 1
@@ -138,6 +147,7 @@ def run_interview(inputs: dict, verbose: bool = False) -> dict:
     final = graph.get_state(config).values
     print_summary(final)
     print_token_usage()
+    _print_session_cost(memory, inputs["session_id"])
     return final
 
 
@@ -195,6 +205,16 @@ def print_token_usage() -> None:
     completion_total = sum(u.completion_tokens for u in usage_log)
     print(f"LLM calls: {len(usage_log)} | tokens: "
           f"{prompt_total} prompt + {completion_total} completion")
+
+
+def _print_session_cost(memory: SQLiteMemory, session_id: str) -> None:
+    """Print evaluator-side token usage persisted to the DB."""
+    cost = memory.get_session_cost(session_id)
+    if cost["call_count"] == 0:
+        return  # mock evaluator — nothing was logged
+    print(f"Evaluator DB log: {cost['call_count']} calls | "
+          f"{cost['total_prompt_tokens']} prompt + "
+          f"{cost['total_completion_tokens']} completion tokens")
 
 
 def main(argv: list[str] | None = None) -> None:

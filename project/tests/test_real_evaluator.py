@@ -342,3 +342,44 @@ def test_403_fails_immediately():
     with pytest.raises(RuntimeError, match="not retryable"):
         evaluator.evaluate(_make_input())
     assert fake_llm.call_count == 1  # no retry
+
+
+# --- Token logging integration tests ---
+
+
+class FakeMemoryWithLogging:
+    """Minimal stand-in for SQLiteMemory that records log_llm_call invocations."""
+
+    def __init__(self):
+        self.calls: list[dict] = []
+
+    def log_llm_call(self, session_id, call_type, model, prompt_tokens, completion_tokens, cost=0.0):
+        self.calls.append({
+            "session_id": session_id,
+            "call_type": call_type,
+            "model": model,
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+        })
+
+
+def test_evaluator_logs_token_usage():
+    """RealEvaluator calls memory.log_llm_call after a successful LLM call."""
+    fake_llm = FakeEvalLLMClient(VALID_EVAL_JSON)
+    fake_mem = FakeMemoryWithLogging()
+    evaluator = RealEvaluator(llm=fake_llm, memory=fake_mem, session_id="s1")
+    evaluator.evaluate(_make_input())
+
+    assert len(fake_mem.calls) == 1
+    assert fake_mem.calls[0]["session_id"] == "s1"
+    assert fake_mem.calls[0]["call_type"] == "evaluator"
+    assert fake_mem.calls[0]["model"] == "fake"
+    assert fake_mem.calls[0]["prompt_tokens"] == 100
+
+
+def test_evaluator_no_logging_without_memory():
+    """RealEvaluator works fine when memory/session_id are not provided."""
+    fake_llm = FakeEvalLLMClient(VALID_EVAL_JSON)
+    evaluator = RealEvaluator(llm=fake_llm)
+    result = evaluator.evaluate(_make_input())
+    assert isinstance(result, EvaluatorOutput)  # no crash, no logging
