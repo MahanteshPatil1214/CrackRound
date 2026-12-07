@@ -1,0 +1,17 @@
+{
+  "skills": ["JavaScript", "React", "TypeScript", "CSS", "Unit testing"],
+  "projects": [
+    {
+      "name": "Sarathi Ride Planner",
+      "description": "A commute planner for Indian cities that compares bus and metro routes, remembers frequent trips and works on slow networks.",
+      "tech_stack": ["React", "TypeScript", "Node.js", "Mapbox"]
+    },
+    {
+      "name": "Krishi Mandi Price Board",
+      "description": "A dashboard that shows daily mandi vegetable prices with week-on-week trends and alerts when a price moves beyond a limit.",
+      "tech_stack": ["React", "Chart.js", "Express", "MongoDB"]
+    }
+  ],
+  "experience_level": "junior",
+  "probe_topics": ["re-rendering and memoization in React", "web vitals and lazy loading", "accessibility basics"]
+}

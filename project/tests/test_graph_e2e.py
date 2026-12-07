@@ -1,8 +1,10 @@
-"""End-to-end: the graph runs a full interview with the mock evaluator (Day 2).
+"""End-to-end: the graph runs a full interview with the mock evaluator.
 
-Scripted flow (backend/junior/medium, plan from plan.py):
-  A1 SHORT   -> weak topic1 -> follow_up
-  A2 MEDIUM  -> follow-up already used -> next_topic (topic1 avg 2.5 = weak)
+Day 3 adds the plan node: it asks the planner LLM once (the FakeLLM echoes
+the default plan JSON), so the session opens with the easy warm-up on
+programming_fundamentals. The Day-2 script still holds (backend/junior/medium):
+  A1 SHORT   -> weak warm-up topic -> follow_up
+  A2 MEDIUM  -> follow-up already used -> next_topic (warm-up avg 2.5 = weak)
   A3..A6 CLEAN -> avg 3.0, correctness 3 -> next_topic each time
   after A6, 5 main questions asked -> end
 
@@ -56,8 +58,9 @@ def test_full_interview_runs_end_to_end() -> None:
     assert all(t.evaluation is not None for t in final["history"])
     assert final["user_id"] == "test_user"
     assert final["session_id"] == "test_session"
-    # one opening question per main turn + one follow-up generation
-    assert len(llm.calls) == 6
+    # one planner call + one opening question per main turn + one follow-up
+    assert len(llm.calls) == 7
+    assert llm.calls[0]["variables"]["mode"] == "plan"
 
 
 def test_low_score_triggers_follow_up_referencing_the_answer() -> None:
@@ -66,8 +69,9 @@ def test_low_score_triggers_follow_up_referencing_the_answer() -> None:
 
     assert final["history"][0].is_follow_up is False
     assert final["history"][1].is_follow_up is True
-    follow_up_call = llm.calls[1]
-    assert follow_up_call["variables"]["mode"] == "follow-up"
+    follow_up_call = next(
+        c for c in llm.calls if c["variables"].get("mode") == "follow-up"
+    )
     assert SHORT_ANSWER in follow_up_call["prompt"]
 
 
@@ -92,8 +96,8 @@ def test_question_provenance_from_bank_and_generated() -> None:
     """Bank hits store id + expected_points; bank misses are marked generated."""
     final, _ = _run(SCRIPT)
 
-    first = final["history"][0]   # programming_fundamentals: in the bank
-    assert first.question_id.startswith("be_junior_medium_")
+    first = final["history"][0]   # warm-up: the easy bank question for the topic
+    assert first.question_id.startswith("be_junior_easy_")
     assert 3 <= len(first.expected_points) <= 5
 
     third = final["history"][2]   # data_structures/junior/medium: not in bank

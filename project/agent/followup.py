@@ -96,6 +96,9 @@ def _prompt_values(
         "topic": topic,
         "question": question,
         "answer": answer,
+        # alias for prompts/offline_followup_v1.md (the offline provider and
+        # the LLM-down fallback render that template with these values)
+        "previous_answer": answer,
         "scores": scores,
         "feedback": evaluation.feedback,
         "evidence_quotes": quotes,
@@ -103,6 +106,15 @@ def _prompt_values(
         "followup_type": followup_type,
         "previous_followup": previous_followup,
     }
+
+
+def _offline_followup(values: dict[str, str]) -> str:
+    """Deterministic follow-up from prompts/offline_followup_v1.md.
+
+    Used when the LLM is unavailable: the interview must continue with a
+    question that still quotes the candidate's own answer.
+    """
+    return render_prompt(load_prompt("offline_followup_v1.md"), values)
 
 
 def generate_followup(
@@ -123,8 +135,10 @@ def generate_followup(
     """Generate one follow-up question linked to the candidate's answer.
 
     Retries exactly once with the rejected attempt shown when the link check
-    fails; if it still fails, logs a warning and returns the second attempt
-    (a live interview never crashes over a follow-up).
+    fails; if it still fails, logs a warning and returns the second attempt.
+    When the LLM itself is unavailable (or answers with nothing),
+    prompts/offline_followup_v1.md supplies a deterministic question - a live
+    interview never crashes over a follow-up.
     """
     answer_ctx = truncate(answer, interview.answers.max_chars_for_context)
     followup_type = select_followup_type(
@@ -145,12 +159,23 @@ def generate_followup(
         previous_followup="(none)",
     )
     template = load_prompt(FOLLOWUP_PROMPT_FILE)
-    first = llm.complete(render_prompt(template, values), variables=values).text.strip()
+    try:
+        first = llm.complete(render_prompt(template, values), variables=values).text.strip()
+    except Exception as exc:  # noqa: BLE001 - a live interview never dies over a follow-up
+        logger.warning("Follow-up LLM call failed (%s); using the offline template", exc)
+        return _offline_followup(values)
     if has_link(first, answer_ctx, interview.follow_up.link_ngram):
         return first
 
     values["previous_followup"] = first or "(empty)"
-    second = llm.complete(render_prompt(template, values), variables=values).text.strip()
+    try:
+        second = llm.complete(render_prompt(template, values), variables=values).text.strip()
+    except Exception as exc:  # noqa: BLE001 - keep the first attempt over crashing
+        logger.warning("Follow-up retry failed (%s); keeping the first attempt", exc)
+        return first or _offline_followup(values)
+    if not second:
+        logger.warning("Follow-up LLM returned an empty question; using the offline template")
+        return _offline_followup(values)
     if not has_link(second, answer_ctx, interview.follow_up.link_ngram):
         logger.warning(
             "Follow-up still does not reference the answer after retry; "

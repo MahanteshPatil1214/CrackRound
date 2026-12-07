@@ -6,6 +6,8 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from .contracts import EvaluatorOutput
+from .planning import InterviewPlan
+from .resume_contract import ResumeAnalysis
 
 
 class Turn(BaseModel):
@@ -51,6 +53,14 @@ class InterviewState(BaseModel):
 
     # --- plan ---
     plan: list[str] = Field(default_factory=list, description="Planned topics in order")
+    # Day 3: the structured plan and the resume facts behind it. Both are
+    # optional so Day-1/2 states (and tests) keep working unchanged.
+    interview_plan: InterviewPlan | None = Field(
+        default=None, description="Full plan with kinds, difficulties and rationale"
+    )
+    resume_analysis: ResumeAnalysis | None = Field(
+        default=None, description="Facts extracted from the candidate's resume"
+    )
 
     # --- conversation memory (in-session) ---
     history: list[Turn] = Field(default_factory=list, description="All turns so far")

@@ -9,5 +9,6 @@ __pycache__/
 # Test / tool caches
 .pytest_cache/
 
-# SQLite database (Dev B memory layer)
-project/data/
+# SQLite database (Dev B memory layer) - sample data under data/ stays tracked
+project/data/*.db
+project/data/*.db-*

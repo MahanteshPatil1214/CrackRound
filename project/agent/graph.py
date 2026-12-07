@@ -1,13 +1,19 @@
-"""LangGraph wiring for the interview loop (Day 2: real loop).
+"""LangGraph wiring for the interview loop (Day 2: real loop, Day 3: planning).
 
-Flow: START -> plan -> ask -> wait_for_answer -> evaluate -> decide -> ask | end
+Flow: START -> [analyze_resume] -> plan -> ask -> wait_for_answer -> evaluate
+      -> decide -> ask | end
+
+``analyze_resume`` runs only when the session carries resume text; a
+pre-parsed analysis (--resume-json) goes straight to ``plan``.
 
 Config is loaded once through the typed loaders in agent/config_loader.py:
 levels.yaml supplies level/difficulty semantics, interview.yaml every
-threshold. ``EVALUATOR=mock|real`` in .env selects the scorer without any
-graph change.
+threshold. ``EVALUATOR=mock|real`` and ``RESUME_ANALYZER=mock|real`` in .env
+select the scorer and the analyzer without any graph change.
 """
 from __future__ import annotations
+
+from typing import Callable
 
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
@@ -18,23 +24,38 @@ from llm.client import LLMClient, get_llm_client
 
 from .config_loader import InterviewConfig, LevelsFile, load_interview, load_levels
 from .contracts import EvaluatorProtocol
+from .mock_resume_analyzer import load_resume_analyzer
+from .nodes import analyze_resume as analyze_nodes
 from .nodes import ask as ask_nodes
 from .nodes import decide as decide_nodes
 from .nodes import end as end_nodes
 from .nodes import evaluate as evaluate_nodes
 from .nodes import plan as plan_nodes
+from .planning import InterviewPlan
+from .resume_contract import ResumeAnalysis
 from .state import InterviewState, Turn
+
+
+def _route_start(state: InterviewState) -> str:
+    """Skip analyze_resume unless there is resume work to do."""
+    if state.resume_analysis is not None:
+        return "plan"  # already parsed (--resume-json)
+    if (state.resume_summary or "").strip():
+        return "analyze_resume"
+    return "plan"
 
 
 def build_graph(
     llm: LLMClient | None = None,
     evaluator: EvaluatorProtocol | None = None,
     memory: object | None = None,
+    analyzer: Callable[[str], ResumeAnalysis] | None = None,
 ) -> CompiledStateGraph:
     """Build the compiled interview graph.
 
-    ``llm`` and ``evaluator`` are injectable for tests; defaults come from
-    .env (LLM_PROVIDER for the client, EVALUATOR=mock|real for the scorer).
+    ``llm``, ``evaluator`` and ``analyzer`` are injectable for tests; defaults
+    come from .env (LLM_PROVIDER for the client, EVALUATOR=mock|real for the
+    scorer, RESUME_ANALYZER=mock|real for the resume analyzer).
     ``memory`` is an optional store with ``log_llm_call()`` for token logging.
     A MemorySaver checkpointer backs LangGraph's interrupt() handshake.
     """
@@ -42,9 +63,14 @@ def build_graph(
     interview: InterviewConfig = load_interview()
     llm = llm or get_llm_client()
     evaluator = evaluator or evaluate_nodes.load_evaluator(memory=memory)
+    analyzer = analyzer or load_resume_analyzer()
 
     graph: StateGraph = StateGraph(InterviewState)
-    graph.add_node("plan", plan_nodes.plan)
+    graph.add_node(
+        "analyze_resume",
+        analyze_nodes.make_analyze_resume_node(analyzer),
+    )
+    graph.add_node("plan", plan_nodes.make_plan_node(llm, levels, interview))
     graph.add_node("ask", ask_nodes.make_ask_node(llm, levels, interview))
     graph.add_node("wait_for_answer", ask_nodes.wait_for_answer)
     graph.add_node(
@@ -57,7 +83,12 @@ def build_graph(
     )
     graph.add_node("end", end_nodes.end)
 
-    graph.add_edge(START, "plan")
+    graph.add_conditional_edges(
+        START,
+        _route_start,
+        {"analyze_resume": "analyze_resume", "plan": "plan"},
+    )
+    graph.add_edge("analyze_resume", "plan")
     graph.add_edge("plan", "ask")
     graph.add_edge("ask", "wait_for_answer")
     graph.add_edge("wait_for_answer", "evaluate")
@@ -71,6 +102,15 @@ def build_graph(
 
     return graph.compile(
         checkpointer=MemorySaver(
-            serde=JsonPlusSerializer(allowed_msgpack_modules=[InterviewState, Turn])
+            serde=JsonPlusSerializer(
+                # Day 3: the plan and the resume analysis are stored as their
+                # own state channels, so they must survive the checkpoint too.
+                allowed_msgpack_modules=[
+                    InterviewState,
+                    Turn,
+                    InterviewPlan,
+                    ResumeAnalysis,
+                ]
+            )
         )
     )

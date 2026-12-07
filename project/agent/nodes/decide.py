@@ -5,7 +5,8 @@ Rules, in order (thresholds come from config/interview.yaml, never hard-coded):
 2. N main questions asked           -> end (follow-ups don't count)
 3. last turn has no evaluation      -> advance (empty answer or evaluator error)
 4. empty / "I don't know" answer    -> advance (never follow up aggressively)
-5. follow-up already asked on topic -> advance (max one per topic)
+5. follow-up cap already used       -> advance (cap from the plan item,
+                                       config follow_up.max_per_topic as default)
 6. topic average < min_topic_score  -> follow_up (weak answer)
 7. correctness >= probe_min         -> follow_up (good answer, probe deeper)
 8. otherwise                        -> next_topic (or end when plan is done)
@@ -39,6 +40,16 @@ def _advance(state: InterviewState, reason: str) -> dict:
         "current_topic": state.plan[index + 1],
         "decision_reason": reason,
     }
+
+
+def _followup_cap(state: InterviewState, interview: InterviewConfig) -> int:
+    """Follow-ups allowed on the current topic: the plan item's own cap,
+    falling back to the config hard cap for states built without a plan."""
+    if state.interview_plan is not None:
+        item = state.interview_plan.item_for(state.current_topic)
+        if item is not None:
+            return item.max_followups
+    return interview.follow_up.max_per_topic
 
 
 def _is_unanswerable(answer: str, interview: InterviewConfig) -> bool:
@@ -86,15 +97,17 @@ def make_decide_node(
             )
 
         follow_up_cfg = interview.follow_up
-        follow_up_done = any(
-            turn.topic == state.current_topic and turn.is_follow_up
+        follow_ups = sum(
+            1
             for turn in state.history
+            if turn.topic == state.current_topic and turn.is_follow_up
         )
-        if follow_up_done:
+        cap = _followup_cap(state, interview)
+        if follow_ups >= cap:
             return _advance(
                 state,
                 f"follow-up already asked on {state.current_topic} "
-                f"(max {follow_up_cfg.max_per_topic})",
+                f"({follow_ups}/{cap} allowed)",
             )
 
         topic_average = state.scores.get(

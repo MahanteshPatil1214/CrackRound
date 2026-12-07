@@ -130,6 +130,26 @@ def test_llm_failure_with_bank_match_uses_bank_text(monkeypatch) -> None:
     assert result["current_question"].strip()
 
 
+def test_llm_failure_with_no_bank_match_uses_the_offline_template() -> None:
+    """LLM down AND no bank slot -> deterministic prompts/ question, no crash.
+
+    Hit live during a Groq outage on a resume skill topic (Day 3 demo).
+    """
+
+    class RaisingLLM(FakeLLMClient):
+        def complete(self, prompt, variables=None):
+            raise ConnectionError("boom")
+
+    # "Rust" is not in the question bank for any role/level/difficulty
+    state = _state(plan=["Rust"], current_topic="Rust")
+
+    result = _ask(state, RaisingLLM())
+
+    assert "core idea behind Rust" in result["current_question"]
+    assert result["current_question_id"] == "generated"
+    assert result["is_follow_up"] is False
+
+
 def test_follow_up_dispatch_uses_the_followup_prompt() -> None:
     """decision=follow_up routes to the follow-up generator, not the bank."""
     last = Turn(
