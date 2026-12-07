@@ -1,8 +1,8 @@
-"""Terminal runner for the interview loop (Day 2: real loop, text only).
+"""Terminal runner for the interview loop (Day 3: resume-aware planning).
 
 Usage:
     cd project
-    python run_terminal.py [--verbose]
+    python run_terminal.py [--verbose] [--resume FILE | --resume-json FILE]
 
 Pick a role, level and difficulty; answer each question in the console.
 Answers may span multiple lines or be pasted code - submit with an empty
@@ -10,8 +10,17 @@ line (or /end); 'quit' on the first line stops early; typing 'end' as the
 answer ends the interview cleanly after that turn. The interview ends after
 max_main_questions (config/interview.yaml) and prints a score summary.
 
---verbose prints after every answer: the scores, the decision taken and the
-reason for it. Normal mode shows only the conversation.
+Resume input:
+    --resume FILE       plain-text resume, analyzed by RESUME_ANALYZER
+                        (mock in .env, Dev B's analyzer when RESUME_ANALYZER=real).
+                        PDF/DOCX need Dev B's parser, which has not merged yet -
+                        use a .txt resume or --resume-json instead.
+    --resume-json FILE  an already-parsed ResumeAnalysis JSON
+                        (data/sample_resumes/*.json are exactly this shape).
+
+--verbose prints the plan and its rationale before the first question, then
+after every answer the scores, the decision taken and its reason. Normal mode
+shows only the conversation.
 """
 from __future__ import annotations
 
@@ -19,12 +28,14 @@ import argparse
 import logging
 import sys
 import uuid
+from pathlib import Path
 from typing import Any
 
 from langgraph.types import Command
 
 from agent.config_loader import load_levels
 from agent.graph import build_graph
+from agent.resume_contract import ResumeAnalysis
 from llm.client import get_llm_client
 from memory.sqlite_store import SQLiteMemory
 
@@ -101,6 +112,87 @@ def choose(prompt_text: str, options: list[str]) -> str:
         print(f"Please pick one of: {', '.join(options)}")
 
 
+def read_resume_text(path: Path) -> str:
+    """Plain-text resume for the analyze_resume node.
+
+    PDF/DOCX extraction belongs to Dev B's tools/resume_parser.py, which has
+    not merged yet, so those formats fail loudly instead of reading garbage.
+    """
+    if path.suffix.lower() in {".pdf", ".docx"}:
+        raise SystemExit(
+            f"{path.suffix} input needs Dev B's tools/resume_parser.py (not "
+            "merged yet): pass a .txt resume with --resume, or a parsed "
+            "analysis with --resume-json."
+        )
+    if not path.is_file():
+        raise SystemExit(f"Resume file not found: {path}")
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def resume_inputs(args: argparse.Namespace) -> dict[str, Any]:
+    """State inputs for the chosen resume flag ({} when none was given)."""
+    if getattr(args, "resume_json", None):
+        path = Path(args.resume_json)
+        if not path.is_file():
+            raise SystemExit(f"Resume JSON not found: {path}")
+        try:
+            analysis = ResumeAnalysis.model_validate_json(
+                path.read_text(encoding="utf-8")
+            )
+        except Exception as exc:  # noqa: BLE001 - surface a clean config error
+            raise SystemExit(f"{path} is not a valid ResumeAnalysis JSON: {exc}") from exc
+        return {"resume_analysis": analysis}
+    if getattr(args, "resume", None):
+        return {"resume_summary": read_resume_text(Path(args.resume))}
+    return {}
+
+
+def _print_plan(state: dict) -> None:
+    """--verbose: the plan the planner produced, item by item, plus its rationale."""
+    plan = state.get("interview_plan")
+    if plan is None:
+        print("  [verbose] no plan recorded")
+        return
+    print("  [verbose] plan:")
+    for index, item in enumerate(plan.items, 1):
+        project = f" (project: {item.project_ref})" if item.project_ref else ""
+        print(
+            f"    {index}. [{item.kind}] {item.topic} @ {item.target_difficulty}, "
+            f"follow-ups <= {item.max_followups}{project}"
+        )
+    print(f"  [verbose] rationale: {plan.rationale}")
+
+
+def _print_plan_coverage(state: dict) -> None:
+    """End of the run: which planned items were asked, and which projects came up."""
+    plan = state.get("interview_plan")
+    if plan is None:
+        return
+    history = state.get("history", [])
+    asked: dict[str, int] = {}
+    for turn in history:
+        if not turn.is_follow_up:
+            asked[turn.topic] = asked.get(turn.topic, 0) + 1
+    print("\n--- Plan coverage ---")
+    for item in plan.items:
+        count = asked.get(item.topic, 0)
+        detail = f"asked {count}x" if count else "NOT asked"
+        project = f" -> {item.project_ref}" if item.project_ref else ""
+        print(f"  [{item.kind}] {item.topic} @ {item.target_difficulty}: {detail}{project}")
+    analysis = state.get("resume_analysis")
+    if analysis is None:
+        return
+    discussed = [
+        project.name
+        for project in analysis.projects
+        if any(project.name.lower() in turn.question.lower() for turn in history)
+    ]
+    print(
+        "Resume projects discussed: "
+        + (", ".join(discussed) if discussed else "none")
+    )
+
+
 def _print_turn_detail(result: dict) -> None:
     """--verbose: scores for the last turn plus the decision and its reason."""
     history = result.get("history") or []
@@ -131,6 +223,8 @@ def run_interview(inputs: dict, verbose: bool = False) -> dict:
     graph = build_graph(memory=memory)
     config = {"configurable": {"thread_id": inputs["session_id"]}}
     result = graph.invoke(inputs, config)
+    if verbose:
+        _print_plan(result)
     question_number = 1
     while "__interrupt__" in result:
         question = result["__interrupt__"][0].value["question"]
@@ -194,6 +288,7 @@ def print_summary(state: dict) -> None:
     print(f"Topics covered: {', '.join(topics) if topics else 'none'}")
     weak = state.get("weak_topics", [])
     print(f"Weak topics: {', '.join(weak) if weak else 'none below the pass score'}")
+    _print_plan_coverage(state)
     print(f"Session: user_id={state.get('user_id')} "
           f"session_id={state.get('session_id')}")
 
@@ -225,11 +320,22 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--verbose",
         action="store_true",
-        help="print scores and the decision after every answer",
+        help="print the plan before the interview, scores and decisions after each answer",
+    )
+    resume_group = parser.add_mutually_exclusive_group()
+    resume_group.add_argument(
+        "--resume",
+        metavar="FILE",
+        help="plain-text resume; analyzed by RESUME_ANALYZER (mock or Dev B's real analyzer)",
+    )
+    resume_group.add_argument(
+        "--resume-json",
+        metavar="FILE",
+        help="already-parsed ResumeAnalysis JSON, e.g. data/sample_resumes/*.json",
     )
     args = parser.parse_args(argv)
     levels = load_levels()
-    print("=== CrackRound mock interview (Day 2) ===")
+    print("=== CrackRound mock interview (Day 3: resume planning) ===")
     role = choose("Pick a role", ROLES)
     level = choose("Pick a level", list(levels.levels))
     difficulty = choose("Pick a difficulty", list(levels.difficulties))
@@ -241,6 +347,15 @@ def main(argv: list[str] | None = None) -> None:
         "user_id": USER_ID,
         "session_id": session_id,
     }
+    inputs.update(resume_inputs(args))
+    if inputs.get("resume_analysis") is not None:
+        analysis = inputs["resume_analysis"]
+        print(
+            f"Resume: {len(analysis.skills)} skills, "
+            f"{len(analysis.projects)} projects ({args.resume_json})"
+        )
+    elif inputs.get("resume_summary"):
+        print(f"Resume: text loaded from {args.resume} (analyzed at start)")
     print(f"\nuser_id={USER_ID} session_id={session_id}")
     run_interview(inputs, verbose=args.verbose)
 

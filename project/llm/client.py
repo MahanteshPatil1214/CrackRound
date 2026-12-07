@@ -123,7 +123,14 @@ class LLMClient:
     def _complete_offline(self, variables: dict[str, str]) -> tuple[str, LLMUsage]:
         """Deterministic stub: render an offline template instead of calling a model."""
         mode = variables.get("mode", "opening")
-        name = "offline_followup_v1.md" if mode == "follow-up" else "offline_question_v1.md"
+        if mode == "follow-up":
+            name = "offline_followup_v1.md"
+        elif mode == "plan":
+            # The stub cannot invent a plan; it echoes the caller's default
+            # plan JSON, which the plan node then validates like any reply.
+            name = "offline_plan_v1.md"
+        else:
+            name = "offline_question_v1.md"
         return render_prompt(load_prompt(name), variables), LLMUsage(
             model="offline", prompt_tokens=0, completion_tokens=0
         )

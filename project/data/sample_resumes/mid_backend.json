@@ -1,0 +1,17 @@
+{
+  "skills": ["Go", "Kafka", "Kubernetes", "PostgreSQL", "Redis", "gRPC"],
+  "projects": [
+    {
+      "name": "LedgerSync",
+      "description": "A double-entry ledger service that records payment events, reconciles them overnight and flags mismatches for review.",
+      "tech_stack": ["Go", "PostgreSQL", "Kafka", "Kubernetes"]
+    },
+    {
+      "name": "UPI Webhook Relay",
+      "description": "A durable relay for payment-provider webhooks with retries, dead-lettering and idempotent handling of duplicate events.",
+      "tech_stack": ["Go", "Redis", "Kafka", "gRPC"]
+    }
+  ],
+  "experience_level": "mid",
+  "probe_topics": ["idempotency and exactly-once processing", "partition keys and sharding", "backpressure and rate limiting"]
+}

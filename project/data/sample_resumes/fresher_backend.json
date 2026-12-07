@@ -1,0 +1,17 @@
+{
+  "skills": ["Python", "SQL", "REST APIs", "Git"],
+  "projects": [
+    {
+      "name": "Expense Tracker API",
+      "description": "A REST API for tracking personal expenses with categories, monthly reports and CSV export; built as a college major project.",
+      "tech_stack": ["Python", "FastAPI", "PostgreSQL", "Docker"]
+    },
+    {
+      "name": "Campus Event Portal",
+      "description": "A web portal where students register for college events; includes email confirmations and an admin dashboard.",
+      "tech_stack": ["Python", "Flask", "SQLite", "Jinja2"]
+    }
+  ],
+  "experience_level": "fresher",
+  "probe_topics": ["indexes and query tuning", "JWT authentication", "docker networking"]
+}

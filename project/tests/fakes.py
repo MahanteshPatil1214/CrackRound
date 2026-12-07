@@ -14,12 +14,20 @@ class FakeLLMClient:
         self.calls: list[dict] = []
 
     def complete(self, prompt: str, variables: dict[str, str] | None = None) -> LLMResult:
-        """Return a canned question and record the prompt and variables."""
+        """Return a canned reply and record the prompt and variables.
+
+        Planner calls (mode "plan") echo the caller's default plan JSON - a
+        stand-in for a model that answers correctly; every other mode gets a
+        numbered canned question built from the topic it was given.
+        """
         variables = variables or {}
         self.calls.append({"prompt": prompt, "variables": variables})
         mode = variables.get("mode", "opening")
         topic = variables.get("topic", "?")
-        text = f"{mode} fake question #{len(self.calls)} on {topic}"
+        if mode == "plan":
+            text = variables.get("plan_json", "{}")
+        else:
+            text = f"{mode} fake question #{len(self.calls)} on {topic}"
         return LLMResult(
             text=text,
             usage=LLMUsage(model="fake", prompt_tokens=0, completion_tokens=0),

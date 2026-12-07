@@ -196,3 +196,45 @@ def test_followup_prompt_file_states_the_key_rules() -> None:
     assert "great answer" in text      # ban list quoted so the LLM can avoid it
     assert "do not reveal" in text
     assert "up to 10 words" in text or "quote a short phrase" in text
+
+
+# --- LLM-unavailable fallbacks ---------------------------------------------
+
+class RaisingLLM:
+    """A provider that is down (connection error on every call)."""
+
+    def complete(self, prompt: str, variables: dict | None = None) -> LLMResult:
+        raise ConnectionError("provider is down")
+
+
+def test_llm_failure_falls_back_to_the_offline_template(caplog) -> None:
+    """A dead LLM still yields a follow-up quoting the answer, never a crash."""
+    answer = "I would add a composite index on the foreign key column"
+
+    with caplog.at_level(logging.WARNING, logger="agent.followup"):
+        result = _generate(RaisingLLM(), answer=answer)
+
+    assert "composite index" in result        # quotes the candidate's words
+    assert "databases_sql" in result          # stays on the topic
+    assert "offline" in caplog.text
+
+
+def test_empty_llm_follow_ups_fall_back_to_the_offline_template() -> None:
+    """Two blank replies -> deterministic template, not an empty question."""
+    answer = "The database locks rows until the transaction commits here"
+
+    result = _generate(ScriptedLLM(["", ""]), answer=answer)
+
+    assert "locks rows until the transaction commits" in result
+
+
+def test_offline_provider_renders_its_followup_template() -> None:
+    """LLM_PROVIDER=offline fills every placeholder of offline_followup_v1.md."""
+    from llm.client import LLMClient
+
+    result = _generate(
+        LLMClient(provider="offline", model="stub"),
+        answer="I would add a composite index on the foreign key column",
+    )
+
+    assert "composite index" in result

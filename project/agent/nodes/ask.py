@@ -5,6 +5,12 @@ LLM, falling back to the bank text verbatim); when the bank has no match the
 LLM generates one and the turn is marked ``question_id="generated"``.
 Follow-ups go through agent/followup.py, which enforces the answer-link check.
 
+Day 3: the current plan item drives the turn. It fixes the depth
+(``target_difficulty``), a ``warmup`` item opens with a greeting plus an easy
+question, a ``skill_topic`` gets its scope from the candidate's own resume,
+and a ``resume_project`` item asks about a project they actually built -
+never inventing facts beyond the ResumeAnalysis held in state.
+
 ``wait_for_answer`` still uses LangGraph's ``interrupt()`` so the agent core
 stays UI-free: the terminal runner (or a test) resumes with
 ``Command(resume=<answer>)``. Resuming with exactly "end" marks the session
@@ -22,8 +28,10 @@ from tools.question_bank import get_questions
 
 from ..config_loader import InterviewConfig, LevelsFile
 from ..followup import generate_followup
+from ..planning import PlanItem
+from ..resume_contract import ResumeAnalysis, ResumeProject
 from ..state import InterviewState, Turn
-from ..text_utils import truncate
+from ..text_utils import extract_json, truncate
 
 logger = logging.getLogger("agent.nodes.ask")
 
@@ -36,14 +44,27 @@ def _previous_answer_block(state: InterviewState, max_chars: int) -> str:
     return truncate(text, max_chars) or "(candidate gave an empty answer)"
 
 
-def _bank_question(state: InterviewState):
+def _plan_item(state: InterviewState) -> PlanItem | None:
+    """Plan item for the current topic, or None for a state built without a plan."""
+    if state.interview_plan is None:
+        return None
+    return state.interview_plan.item_for(state.current_topic)
+
+
+def _difficulty_for(state: InterviewState) -> str:
+    """Depth for this turn: the plan item's target, else the session difficulty."""
+    item = _plan_item(state)
+    return item.target_difficulty if item else state.difficulty
+
+
+def _bank_question(state: InterviewState, difficulty: str):
     """First not-yet-asked bank question for this exact slot, or None."""
     exclude_ids = {turn.question_id for turn in state.history if turn.question_id}
     try:
         matches = get_questions(
             role=state.role.strip().lower(),
             level=state.level.strip().lower(),
-            difficulty=state.difficulty.strip().lower(),
+            difficulty=difficulty.strip().lower(),
             topic=state.current_topic,
             exclude_ids=exclude_ids,
         )
@@ -74,14 +95,15 @@ def _ask_followup(
     last = state.history[-1]
     if last.evaluation is None:
         raise RuntimeError("decide chose follow_up without an evaluation on the last turn")
+    difficulty = _difficulty_for(state)
     level_cfg = levels.levels[state.level]
-    diff_cfg = levels.difficulties[state.difficulty]
+    diff_cfg = levels.difficulties[difficulty]
     question = generate_followup(
         llm,
         role=state.role,
         level=state.level,
         level_description=level_cfg.description,
-        difficulty=state.difficulty,
+        difficulty=difficulty,
         difficulty_edge_cases=diff_cfg.edge_cases,
         topic=state.current_topic,
         question=last.question,
@@ -104,20 +126,33 @@ def _ask_followup(
 def _ask_opening(
     llm: LLMClient, levels: LevelsFile, interview: InterviewConfig, state: InterviewState
 ) -> dict:
-    """Pick a bank question (rephrased) or generate one when the bank has no match."""
-    bank_q = _bank_question(state)
+    """Ask the plan's next opening question: project, bank, or generated."""
+    item = _plan_item(state)
+    difficulty = _difficulty_for(state)
+    if item is not None and item.kind == "resume_project":
+        return _ask_resume_project(llm, levels, interview, state, item, difficulty)
+
+    bank_q = _bank_question(state, difficulty)
     if bank_q is not None:
-        mode, source = "opening", bank_q.text
-        expected_points, question_id = list(bank_q.expected_points), bank_q.id
+        source, expected_points, question_id = (
+            bank_q.text,
+            list(bank_q.expected_points),
+            bank_q.id,
+        )
+        mode = "opening"
     else:
-        mode, source = "generate", "(none - write a new question yourself)"
-        expected_points, question_id = [], "generated"
+        source, expected_points, question_id = (
+            "(none - write a new question yourself)",
+            [],
+            "generated",
+        )
+        mode = "generate"
+    if item is not None and item.kind == "warmup":
+        mode = "warmup"
 
     level_cfg = levels.levels[state.level]
-    diff_cfg = levels.difficulties[state.difficulty]
-    topic_scope = (
-        levels.topics.get(state.role.strip().lower(), {}).get(state.current_topic, "")
-    )
+    diff_cfg = levels.difficulties[difficulty]
+    topic_scope = _topic_scope(levels, state, item)
     values = {
         "role": state.role,
         "level": state.level,
@@ -125,7 +160,7 @@ def _ask_opening(
         "level_focus": level_cfg.focus,
         "level_description": level_cfg.description,
         "level_question_style": level_cfg.question_style,
-        "difficulty": state.difficulty,
+        "difficulty": difficulty,
         "difficulty_depth": diff_cfg.depth,
         "difficulty_expected_reasoning": diff_cfg.expected_reasoning,
         "difficulty_edge_cases": diff_cfg.edge_cases,
@@ -136,6 +171,10 @@ def _ask_opening(
         "source_question": source,
         "expected_points": "; ".join(expected_points) or "(none)",
         "previous_answer": _previous_answer_block(state, interview.answers.max_chars_for_context),
+        "intro_line": render_prompt(
+            load_prompt("intro_line_v1.md"),
+            {"role": state.role, "level": state.level, "difficulty": difficulty},
+        ),
     }
     prompt = render_prompt(load_prompt("interviewer_v1.md"), values)
     question = ""
@@ -145,18 +184,142 @@ def _ask_opening(
         logger.warning("Question LLM call failed (%s); falling back", exc)
     if not question:
         if bank_q is None:
-            raise RuntimeError(
-                "LLM returned an empty question and the bank has no match "
-                f"for {state.role}/{state.level}/{state.difficulty}/{state.current_topic}"
+            # LLM down and no bank slot: ask the deterministic template from
+            # prompts/ so a network blip never kills a live interview.
+            logger.warning(
+                "LLM gave no question and the bank has no match for %s/%s/%s/%s; "
+                "using the offline question template",
+                state.role, state.level, difficulty, state.current_topic,
             )
-        logger.warning("Empty rephrase; using bank question verbatim: %s", bank_q.id)
-        question = bank_q.text
+            question = render_prompt(load_prompt("offline_question_v1.md"), values)
+            if mode == "warmup":
+                question = f"{values['intro_line'].strip()} {question}"
+        else:
+            logger.warning("Empty rephrase; using bank question verbatim: %s", bank_q.id)
+            question = bank_q.text
     return {
         "current_question": question,
         "turn_count": state.turn_count + 1,
         "is_follow_up": False,
         "current_question_id": question_id,
         "current_expected_points": expected_points,
+    }
+
+
+def _topic_scope(levels: LevelsFile, state: InterviewState, item: PlanItem | None) -> str:
+    """Scope for the prompt: config topic text, else the resume skill's scope."""
+    scope = levels.topics.get(state.role.strip().lower(), {}).get(state.current_topic, "")
+    if scope or item is None or item.kind != "skill_topic":
+        return scope
+    return render_prompt(
+        load_prompt("skill_scope_v1.md"),
+        {"skill": state.current_topic, "role": state.role, "level": state.level},
+    )
+
+
+def _find_project(analysis: ResumeAnalysis | None, ref: str) -> ResumeProject | None:
+    """The resume project a plan item points at (exact, then case-insensitive)."""
+    if analysis is None or not ref:
+        return None
+    for project in analysis.projects:
+        if project.name == ref:
+            return project
+    key = ref.strip().lower()
+    for project in analysis.projects:
+        if project.name.strip().lower() == key:
+            return project
+    return None
+
+
+def _normalise_points(
+    points: list[str], project: ResumeProject, analysis: ResumeAnalysis | None
+) -> list[str]:
+    """Keep 3-5 grading points, topping up from resume facts when needed."""
+    kept = [p.strip() for p in points if p and p.strip()][:5]
+    if len(kept) >= 3:
+        return kept
+    facts = list(project.tech_stack)
+    if analysis is not None:
+        facts += [*analysis.probe_topics, *analysis.skills]
+    for fact in facts:
+        if len(kept) >= 3:
+            break
+        value = fact.strip()
+        if value and value not in kept:
+            kept.append(value)
+    return kept
+
+
+def _parse_project_reply(
+    text: str, project: ResumeProject, analysis: ResumeAnalysis | None
+) -> tuple[str, list[str]]:
+    """Parse the model's {"question", "expected_points"} reply for a project."""
+    data = extract_json(text)
+    question = str(data.get("question", "")).strip()
+    if not question:
+        raise ValueError("empty question in the project reply")
+    raw_points = data.get("expected_points", [])
+    points = [str(p) for p in raw_points] if isinstance(raw_points, list) else []
+    return question, _normalise_points(points, project, analysis)
+
+
+def _ask_resume_project(
+    llm: LLMClient,
+    levels: LevelsFile,
+    interview: InterviewConfig,
+    state: InterviewState,
+    item: PlanItem,
+    difficulty: str,
+) -> dict:
+    """Ask one question about a project the candidate really built (Day 3)."""
+    project = _find_project(state.resume_analysis, item.project_ref or item.topic)
+    if project is None:
+        raise RuntimeError(
+            f"plan item '{item.topic}' points at project "
+            f"'{item.project_ref}' that is not in the resume analysis"
+        )
+    level_cfg = levels.levels[state.level]
+    diff_cfg = levels.difficulties[difficulty]
+    values = {
+        "mode": "resume_project",
+        "role": state.role,
+        "level": state.level,
+        "level_meaning": level_cfg.meaning,
+        "level_focus": level_cfg.focus,
+        "level_description": level_cfg.description,
+        "level_question_style": level_cfg.question_style,
+        "difficulty": difficulty,
+        "difficulty_depth": diff_cfg.depth,
+        "difficulty_expected_reasoning": diff_cfg.expected_reasoning,
+        "difficulty_edge_cases": diff_cfg.edge_cases,
+        "topic": project.name,
+        "turn_count": str(state.turn_count + 1),
+        "project_name": project.name,
+        "project_description": project.description,
+        "project_tech": ", ".join(project.tech_stack) or "(not listed on the resume)",
+        "previous_answer": _previous_answer_block(
+            state, interview.answers.max_chars_for_context
+        ),
+    }
+    question, points = "", []
+    try:
+        reply = llm.complete(
+            render_prompt(load_prompt("resume_project_v1.md"), values), variables=values
+        )
+        question, points = _parse_project_reply(
+            reply.text, project, state.resume_analysis
+        )
+    except Exception as exc:  # noqa: BLE001 - a bad reply must not kill the turn
+        logger.warning("Resume-project reply unusable (%s); using the template", exc)
+    if not question:
+        question = render_prompt(load_prompt("resume_project_fallback_v1.md"), values)
+        points = _normalise_points([], project, state.resume_analysis)
+    return {
+        "current_question": question,
+        "turn_count": state.turn_count + 1,
+        "is_follow_up": False,
+        "current_question_id": "resume_project",
+        "current_expected_points": points,
     }
 
 

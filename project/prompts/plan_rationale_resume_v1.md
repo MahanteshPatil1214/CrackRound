@@ -1,0 +1,1 @@
+Warm-up on {{warmup_topic}} first, then the candidate's own projects ({{projects}}), their skills ({{skills}}) and core {{role}} topics ({{core_topics}}) - every resume question comes straight from the resume, and the interview ramps up to {{difficulty}}.

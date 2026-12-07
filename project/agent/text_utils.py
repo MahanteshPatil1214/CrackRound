@@ -1,6 +1,20 @@
 """Small text helpers shared by the interview nodes (Day 2)."""
 from __future__ import annotations
 
+import json
+
+
+def extract_json(text: str) -> dict:
+    """First ``{...}`` object in an LLM reply, skipping code fences and prose.
+
+    Raises ValueError when the reply contains nothing parseable, so callers
+    can fall back to a deterministic answer instead of crashing.
+    """
+    start, end = text.find("{"), text.rfind("}")
+    if start == -1 or end <= start:
+        raise ValueError("no JSON object in the response")
+    return json.loads(text[start : end + 1])
+
 
 def truncate(text: str, max_chars: int) -> str:
     """Cut ``text`` to at most ``max_chars`` characters, marking the cut.
