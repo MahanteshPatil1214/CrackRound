@@ -13,6 +13,8 @@ from typing import Literal, Sequence
 
 from pydantic import BaseModel, Field
 
+from .config_loader import DifficultyControllerConfig, load_interview
+
 DifficultyLevel = Literal["easy", "medium", "hard"]
 DifficultyAction = Literal["step_up", "hold", "step_down"]
 
@@ -37,14 +39,34 @@ class DifficultyDecision(BaseModel):
     reason: str = Field(min_length=1, description="One line explaining the verdict")
 
 
+def _neighbour(level: DifficultyLevel, delta: int) -> DifficultyLevel:
+    """One step up (+1) or down (-1), clamped to the easy..hard band."""
+    return NAME[min(2, max(0, RANK[level] + delta))]  # type: ignore[return-value]
+
+
+def _hold(current: DifficultyLevel, reason: str, hint: bool = False) -> DifficultyDecision:
+    """Build a hold decision that keeps the current difficulty."""
+    return DifficultyDecision(
+        decision="hold", new_difficulty=current, hint_flag=hint, reason=reason
+    )
+
+
 def adapt_difficulty(
     recent_scores: Sequence[float],
     current: DifficultyLevel,
     original: DifficultyLevel,
     level: str,
     turns_since_change: int | None,
+    config: DifficultyControllerConfig | None = None,
 ) -> DifficultyDecision:
     """Decide the next difficulty from the recent answer scores.
+
+    Rules (thresholds from config/interview.yaml, applied in order):
+    1. no scores yet                        -> hold
+    2. exactly one score                    -> act only at/beyond the extremes
+    3. average of the last ``window`` scores >= step_up_threshold   -> step_up
+    4. average below step_down_threshold    -> step_down (+ hint_flag)
+    5. otherwise                            -> hold
 
     Parameters
     ----------
@@ -60,11 +82,66 @@ def adapt_difficulty(
     turns_since_change
         Turns since the last difficulty change, or None when there has been
         no change yet (no cooldown applies).
+    config
+        Thresholds to use; defaults to config/interview.yaml (loaded once).
     """
-    # Day 4 step 2: skeleton only - the rules arrive in step 3.
-    return DifficultyDecision(
-        decision="hold",
-        new_difficulty=current,
-        hint_flag=False,
-        reason="difficulty controller skeleton - rules not implemented yet",
+    cfg = config or load_interview().difficulty
+    scores = [float(score) for score in recent_scores]
+    if not scores:
+        return _hold(current, "no evaluated answers yet - difficulty unchanged")
+
+    if len(scores) == 1:
+        score = scores[0]
+        if score <= cfg.extreme_low:
+            return DifficultyDecision(
+                decision="step_down",
+                new_difficulty=_neighbour(current, -1),
+                hint_flag=True,
+                reason=(
+                    f"single answer {score:.2f} <= extreme_low "
+                    f"{cfg.extreme_low} - stepping down"
+                ),
+            )
+        if score >= cfg.extreme_high:
+            return DifficultyDecision(
+                decision="step_up",
+                new_difficulty=_neighbour(current, +1),
+                hint_flag=False,
+                reason=(
+                    f"single answer {score:.2f} >= extreme_high "
+                    f"{cfg.extreme_high} - stepping up"
+                ),
+            )
+        return _hold(
+            current,
+            f"single answer {score:.2f} is inside the normal range - "
+            "no difficulty change after one answer",
+        )
+
+    window = scores[-cfg.window :]
+    average = sum(window) / len(window)
+    if average >= cfg.step_up_threshold:
+        return DifficultyDecision(
+            decision="step_up",
+            new_difficulty=_neighbour(current, +1),
+            hint_flag=False,
+            reason=(
+                f"average {average:.2f} over the last {len(window)} answers "
+                f">= step_up_threshold {cfg.step_up_threshold} - stepping up"
+            ),
+        )
+    if average < cfg.step_down_threshold:
+        return DifficultyDecision(
+            decision="step_down",
+            new_difficulty=_neighbour(current, -1),
+            hint_flag=True,
+            reason=(
+                f"average {average:.2f} over the last {len(window)} answers "
+                f"< step_down_threshold {cfg.step_down_threshold} - stepping down"
+            ),
+        )
+    return _hold(
+        current,
+        f"average {average:.2f} over the last {len(window)} answers is between "
+        f"{cfg.step_down_threshold} and {cfg.step_up_threshold} - holding",
     )
