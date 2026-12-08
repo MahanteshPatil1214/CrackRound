@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from .contracts import EvaluatorOutput
+from .difficulty import DifficultyChange
 from .planning import InterviewPlan
 from .resume_contract import ResumeAnalysis
 
@@ -80,6 +81,22 @@ class InterviewState(BaseModel):
     )
     current_expected_points: list[str] = Field(
         default_factory=list, description="Expected points for the pending question"
+    )
+
+    # --- difficulty adaptation (Day 4) ---
+    # Live difficulty the ask node uses; empty until the controller changes it,
+    # so the plan's target_difficulty drives the ramp until the first change.
+    current_difficulty: str = Field(
+        default="", description="Controller's live difficulty ('' = follow the plan)"
+    )
+    difficulty_history: list[DifficultyChange] = Field(
+        default_factory=list, description="Applied difficulty changes, in order"
+    )
+    turns_since_change: int = Field(
+        default=0, description="Turns since the last difficulty change (0 = just changed)"
+    )
+    adapt_decision: str = Field(
+        default="", description="Last controller verdict, one line (--verbose)"
     )
 
     # --- internal control flow ---

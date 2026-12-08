@@ -39,6 +39,15 @@ class DifficultyDecision(BaseModel):
     reason: str = Field(min_length=1, description="One line explaining the verdict")
 
 
+class DifficultyChange(BaseModel):
+    """One applied difficulty change, kept in state for --verbose and the summary."""
+
+    turn: int = Field(ge=1, description="Question number when the change happened")
+    old: DifficultyLevel = Field(description="Difficulty before the change")
+    new: DifficultyLevel = Field(description="Difficulty after the change")
+    reason: str = Field(min_length=1, description="Controller's one-line reason")
+
+
 def _neighbour(level: DifficultyLevel, delta: int) -> DifficultyLevel:
     """One step up (+1) or down (-1), clamped to the easy..hard band."""
     return NAME[min(2, max(0, RANK[level] + delta))]  # type: ignore[return-value]

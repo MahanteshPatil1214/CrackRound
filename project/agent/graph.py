@@ -1,10 +1,13 @@
 """LangGraph wiring for the interview loop (Day 2: real loop, Day 3: planning).
 
 Flow: START -> [analyze_resume] -> plan -> ask -> wait_for_answer -> evaluate
-      -> decide -> ask | end
+      -> adapt -> decide -> ask | end
 
 ``analyze_resume`` runs only when the session carries resume text; a
 pre-parsed analysis (--resume-json) goes straight to ``plan``.
+
+Day 4: ``adapt`` runs the rule-based difficulty controller between evaluate
+and decide, so the next question is asked at the adapted difficulty.
 
 Config is loaded once through the typed loaders in agent/config_loader.py:
 levels.yaml supplies level/difficulty semantics, interview.yaml every
@@ -24,7 +27,9 @@ from llm.client import LLMClient, get_llm_client
 
 from .config_loader import InterviewConfig, LevelsFile, load_interview, load_levels
 from .contracts import EvaluatorProtocol
+from .difficulty import DifficultyChange
 from .mock_resume_analyzer import load_resume_analyzer
+from .nodes import adapt as adapt_nodes
 from .nodes import analyze_resume as analyze_nodes
 from .nodes import ask as ask_nodes
 from .nodes import decide as decide_nodes
@@ -77,6 +82,7 @@ def build_graph(
         "evaluate",
         evaluate_nodes.make_evaluate_node(evaluator, interview),
     )
+    graph.add_node("adapt", adapt_nodes.make_adapt_node(interview))
     graph.add_node(
         "decide",
         decide_nodes.make_decide_node(interview),
@@ -92,7 +98,8 @@ def build_graph(
     graph.add_edge("plan", "ask")
     graph.add_edge("ask", "wait_for_answer")
     graph.add_edge("wait_for_answer", "evaluate")
-    graph.add_edge("evaluate", "decide")
+    graph.add_edge("evaluate", "adapt")
+    graph.add_edge("adapt", "decide")
     graph.add_conditional_edges(
         "decide",
         lambda state: state.next_action,
@@ -110,6 +117,7 @@ def build_graph(
                     Turn,
                     InterviewPlan,
                     ResumeAnalysis,
+                    DifficultyChange,
                 ]
             )
         )

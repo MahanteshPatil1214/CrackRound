@@ -208,6 +208,10 @@ def _print_turn_detail(result: dict) -> None:
     reason = result.get("decision_reason", "")
     if decision:
         print(f"  [verbose] decision: {decision} - {reason}")
+    controller = result.get("adapt_decision", "")
+    if controller:
+        live = result.get("current_difficulty") or result.get("difficulty", "")
+        print(f"  [verbose] controller: {controller} (difficulty: {live})")
 
 
 def run_interview(inputs: dict, verbose: bool = False) -> dict:
