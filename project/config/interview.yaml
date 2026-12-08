@@ -7,6 +7,28 @@ interview:
   # Topic average below this is "weak" (evaluate node records weak_topics).
   pass_score: 3.0
 
+  # Day 4: difficulty controller (agent/difficulty.py reads these; the
+  # controller is rule-based, never an LLM).
+  difficulty:
+    # Average of the last `window` answers at/above this -> step up.
+    step_up_threshold: 4.0
+    # Average below this -> step down (and the candidate gets a hint).
+    step_down_threshold: 2.5
+    # How many recent answer scores the average looks at.
+    window: 3
+    # Turns that must pass between two difficulty changes.
+    cooldown_turns: 2
+    # A single answer at/below this is bad enough to step down immediately.
+    extreme_low: 1.5
+    # A single answer at/above this is good enough to step up immediately.
+    extreme_high: 5.0
+
+  # Day 4: a topic average below this (across sessions) is a weak topic for
+  # memory; the planner re-uses it at the start of the next session.
+  weak_topic_threshold: 3.0
+  # Day 4: hints per question before the interviewer moves on.
+  max_hints_per_question: 1
+
   follow_up:
     # Hard cap: at most one follow-up per topic.
     max_per_topic: 1
