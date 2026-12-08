@@ -51,41 +51,63 @@ def _hold(current: DifficultyLevel, reason: str, hint: bool = False) -> Difficul
     )
 
 
-def adapt_difficulty(
-    recent_scores: Sequence[float],
+def _guardrails(
+    decision: DifficultyDecision,
     current: DifficultyLevel,
     original: DifficultyLevel,
-    level: str,
     turns_since_change: int | None,
-    config: DifficultyControllerConfig | None = None,
+    cfg: DifficultyControllerConfig,
 ) -> DifficultyDecision:
-    """Decide the next difficulty from the recent answer scores.
+    """Clamp a rule verdict to the safe band; keep hint_flag from the rules.
 
-    Rules (thresholds from config/interview.yaml, applied in order):
+    Order: floor/ceiling first, then the original-difficulty limit, then the
+    cooldown. Each blocked change becomes a hold whose reason names the rule.
+    """
+    if decision.decision == "hold":
+        return decision
+    hint = decision.hint_flag
+
+    # 1. never below easy / above hard (and only ever one step at a time,
+    #    because the rule verdicts already move by exactly one step).
+    if decision.decision == "step_down" and RANK[current] == 0:
+        return _hold(current, "already at the easy floor - cannot step down", hint)
+    if decision.decision == "step_up" and RANK[current] == 2:
+        return _hold(current, "already at the hard ceiling - cannot step up", hint)
+
+    # 2. never more than one step away from the originally chosen difficulty.
+    target = decision.new_difficulty
+    if abs(RANK[target] - RANK[original]) > 1:
+        return _hold(
+            current,
+            f"cannot move to {target}: more than one step from the original "
+            f"difficulty {original} - holding",
+            hint,
+        )
+
+    # 3. cooldown: too soon after the last change (None = none yet).
+    if turns_since_change is not None and turns_since_change < cfg.cooldown_turns:
+        return _hold(
+            current,
+            f"cooldown: {turns_since_change} turn(s) since the last change, "
+            f"need {cfg.cooldown_turns} - holding",
+            hint,
+        )
+    return decision
+
+
+def _rules(
+    recent_scores: Sequence[float],
+    current: DifficultyLevel,
+    cfg: DifficultyControllerConfig,
+) -> DifficultyDecision:
+    """Apply the step up / hold / step down rules (guardrails come after).
+
     1. no scores yet                        -> hold
     2. exactly one score                    -> act only at/beyond the extremes
     3. average of the last ``window`` scores >= step_up_threshold   -> step_up
     4. average below step_down_threshold    -> step_down (+ hint_flag)
     5. otherwise                            -> hold
-
-    Parameters
-    ----------
-    recent_scores
-        Per-answer scores (mean of that answer's rubric scores), oldest first.
-    current
-        Difficulty in use right now.
-    original
-        Difficulty the candidate chose for this session (the guardrail anchor).
-    level
-        Candidate level (fresher/junior/mid). The rules are level-independent:
-        difficulty only moves inside the level band.
-    turns_since_change
-        Turns since the last difficulty change, or None when there has been
-        no change yet (no cooldown applies).
-    config
-        Thresholds to use; defaults to config/interview.yaml (loaded once).
     """
-    cfg = config or load_interview().difficulty
     scores = [float(score) for score in recent_scores]
     if not scores:
         return _hold(current, "no evaluated answers yet - difficulty unchanged")
@@ -145,3 +167,35 @@ def adapt_difficulty(
         f"average {average:.2f} over the last {len(window)} answers is between "
         f"{cfg.step_down_threshold} and {cfg.step_up_threshold} - holding",
     )
+
+
+def adapt_difficulty(
+    recent_scores: Sequence[float],
+    current: DifficultyLevel,
+    original: DifficultyLevel,
+    level: str,
+    turns_since_change: int | None,
+    config: DifficultyControllerConfig | None = None,
+) -> DifficultyDecision:
+    """Decide the next difficulty: rules first, then the guardrails.
+
+    Parameters
+    ----------
+    recent_scores
+        Per-answer scores (mean of that answer's rubric scores), oldest first.
+    current
+        Difficulty in use right now.
+    original
+        Difficulty the candidate chose for this session (the guardrail anchor).
+    level
+        Candidate level (fresher/junior/mid). The rules are level-independent:
+        difficulty only moves inside the level band.
+    turns_since_change
+        Turns since the last difficulty change, or None when there has been
+        no change yet (no cooldown applies).
+    config
+        Thresholds to use; defaults to config/interview.yaml (loaded once).
+    """
+    cfg = config or load_interview().difficulty
+    decision = _rules(recent_scores, current, cfg)
+    return _guardrails(decision, current, original, turns_since_change, cfg)
