@@ -52,7 +52,15 @@ def _plan_item(state: InterviewState) -> PlanItem | None:
 
 
 def _difficulty_for(state: InterviewState) -> str:
-    """Depth for this turn: the plan item's target, else the session difficulty."""
+    """Depth for this turn: the controller's live difficulty, else the plan's.
+
+    The plan item's ``target_difficulty`` is only the START value (it drives
+    the ramp until the adapt node changes difficulty); once state carries a
+    ``current_difficulty`` the controller is in charge and the ask node uses it
+    for both bank lookup and question generation.
+    """
+    if state.current_difficulty:
+        return state.current_difficulty
     item = _plan_item(state)
     return item.target_difficulty if item else state.difficulty
 
