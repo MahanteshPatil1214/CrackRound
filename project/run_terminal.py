@@ -33,11 +33,15 @@ from typing import Any
 
 from langgraph.types import Command
 
-from agent.config_loader import load_levels
+from agent.config_loader import load_interview, load_levels
 from agent.graph import build_graph
 from agent.resume_contract import ResumeAnalysis
+from agent.session_memory import (
+    build_memory,
+    save_session_answers,
+    session_weak_topics,
+)
 from llm.client import get_llm_client
-from memory.sqlite_store import SQLiteMemory
 
 USER_ID = "test_user"  # Day 1: single test user until login exists (Phase 2)
 
@@ -216,14 +220,15 @@ def _print_turn_detail(result: dict) -> None:
 
 def run_interview(inputs: dict, verbose: bool = False) -> dict:
     """Drive the graph in the console until it ends; return final state values."""
-    memory = SQLiteMemory()
-    memory.create_session(
-        session_id=inputs["session_id"],
-        user_id=inputs["user_id"],
-        role=inputs.get("role", ""),
-        level=inputs.get("level", ""),
-        difficulty=inputs.get("difficulty", ""),
-    )
+    memory = build_memory()  # MEMORY=mock|sqlite (Day 4)
+    if hasattr(memory, "create_session"):
+        memory.create_session(
+            session_id=inputs["session_id"],
+            user_id=inputs["user_id"],
+            role=inputs.get("role", ""),
+            level=inputs.get("level", ""),
+            difficulty=inputs.get("difficulty", ""),
+        )
     graph = build_graph(memory=memory)
     config = {"configurable": {"thread_id": inputs["session_id"]}}
     result = graph.invoke(inputs, config)
@@ -254,17 +259,25 @@ def run_interview(inputs: dict, verbose: bool = False) -> dict:
         if not hint_text:
             question_number += 1
     final = graph.get_state(config).values
-    print_summary(final)
+    saved = save_session_answers(memory, final)  # best-effort, never raises
+    if hasattr(memory, "complete_session"):
+        memory.complete_session(inputs["session_id"])
+    weak = session_weak_topics(final, load_interview().weak_topic_threshold)
+    if saved:
+        print(f"\nSaved {saved} answers to memory for user {inputs['user_id']}.")
+    print_summary(final, weak_topics=weak)
     print_token_usage()
     _print_session_cost(memory, inputs["session_id"])
     return final
 
 
-def print_summary(state: dict) -> None:
+def print_summary(state: dict, weak_topics: list[str] | None = None) -> None:
     """Print per-question scores and the end-of-interview summary.
 
     The summary covers the average per criterion and the topics covered,
     so the candidate leaves with a clear picture of the session.
+    ``weak_topics`` are this session's topics below weak_topic_threshold
+    (config/interview.yaml), computed by agent/session_memory.py.
     """
     history = state.get("history", [])
     print("\n" + "=" * 60)
@@ -301,7 +314,7 @@ def print_summary(state: dict) -> None:
         print(f"Overall: {sum(averages) / len(averages):.1f}/5 "
               f"across {len(averages)} evaluated answers")
     print(f"Topics covered: {', '.join(topics) if topics else 'none'}")
-    weak = state.get("weak_topics", [])
+    weak = weak_topics if weak_topics is not None else state.get("weak_topics", [])
     print(f"Weak topics: {', '.join(weak) if weak else 'none below the pass score'}")
     _print_plan_coverage(state)
     print(f"Session: user_id={state.get('user_id')} "
@@ -317,8 +330,10 @@ def print_token_usage() -> None:
           f"{prompt_total} prompt + {completion_total} completion")
 
 
-def _print_session_cost(memory: SQLiteMemory, session_id: str) -> None:
-    """Print evaluator-side token usage persisted to the DB."""
+def _print_session_cost(memory: object, session_id: str) -> None:
+    """Print evaluator-side token usage persisted to the DB (no-op for the mock)."""
+    if not hasattr(memory, "get_session_cost"):
+        return
     cost = memory.get_session_cost(session_id)
     if cost["call_count"] == 0:
         return  # mock evaluator — nothing was logged
