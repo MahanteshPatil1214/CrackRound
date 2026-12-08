@@ -9,6 +9,7 @@ You are the Planner for a mock technical interview for Indian engineers. Build O
 - Number of questions to plan: {{total_questions}}
 - Hard cap of follow-ups per topic: {{followup_cap}}
 - Core topic slugs this role may be asked from (the only allowed core_topic values): {{core_topics}}
+- Weak topics from earlier sessions to revisit (include up to two of them in the plan, one difficulty step easier than last time): {{weak_topics}}
 
 ## Resume facts for this candidate
 {{resume_section}}

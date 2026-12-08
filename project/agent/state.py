@@ -115,6 +115,12 @@ class InterviewState(BaseModel):
         default="", description="One neutral line when a hinted retry still fails"
     )
 
+    # --- cross-session memory (Day 4) ---
+    carried_weak_topics: list[str] = Field(
+        default_factory=list,
+        description="Weak topics pulled into this plan from earlier sessions",
+    )
+
     # --- internal control flow ---
     decision: Literal["start", "follow_up", "next_topic", "end"] = Field(
         default="start", description="What the decide node chose after the last answer"

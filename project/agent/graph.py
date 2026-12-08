@@ -77,7 +77,11 @@ def build_graph(
         "analyze_resume",
         analyze_nodes.make_analyze_resume_node(analyzer),
     )
-    graph.add_node("plan", plan_nodes.make_plan_node(llm, levels, interview))
+    graph.add_node(
+        "plan",
+        # Day 4: memory lets the planner revisit weak topics from earlier sessions.
+        plan_nodes.make_plan_node(llm, levels, interview, memory=memory),
+    )
     graph.add_node("ask", ask_nodes.make_ask_node(llm, levels, interview))
     graph.add_node("wait_for_answer", ask_nodes.wait_for_answer)
     graph.add_node(
