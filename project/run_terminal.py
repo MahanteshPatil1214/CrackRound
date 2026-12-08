@@ -2,7 +2,7 @@
 
 Usage:
     cd project
-    python run_terminal.py [--verbose] [--resume FILE | --resume-json FILE]
+    python run_terminal.py [--verbose] [--user-id ID] [--resume FILE | --resume-json FILE]
 
 Pick a role, level and difficulty; answer each question in the console.
 Answers may span multiple lines or be pasted code - submit with an empty
@@ -19,8 +19,10 @@ Resume input:
                         (data/sample_resumes/*.json are exactly this shape).
 
 --verbose prints the plan and its rationale before the first question, then
-after every answer the scores, the decision taken and its reason. Normal mode
-shows only the conversation.
+after every answer the scores, the decision taken and its reason, plus the
+difficulty controller's verdict and the difficulty now in use. Normal mode
+shows only the conversation. --user-id picks whose memory the session reads
+and writes: two sessions with the same user id chain their weak topics.
 """
 from __future__ import annotations
 
@@ -278,6 +280,8 @@ def print_summary(state: dict, weak_topics: list[str] | None = None) -> None:
     so the candidate leaves with a clear picture of the session.
     ``weak_topics`` are this session's topics below weak_topic_threshold
     (config/interview.yaml), computed by agent/session_memory.py.
+    Day 4 adds the difficulty path taken and the weak topics carried into
+    this plan from earlier sessions of the same user.
     """
     history = state.get("history", [])
     print("\n" + "=" * 60)
@@ -316,9 +320,25 @@ def print_summary(state: dict, weak_topics: list[str] | None = None) -> None:
     print(f"Topics covered: {', '.join(topics) if topics else 'none'}")
     weak = weak_topics if weak_topics is not None else state.get("weak_topics", [])
     print(f"Weak topics: {', '.join(weak) if weak else 'none below the pass score'}")
+    carried = state.get("carried_weak_topics", [])
+    print(
+        "Weak topics carried from earlier sessions: "
+        + (", ".join(carried) if carried else "none")
+    )
+    _print_difficulty_path(state)
     _print_plan_coverage(state)
     print(f"Session: user_id={state.get('user_id')} "
           f"session_id={state.get('session_id')}")
+
+
+def _print_difficulty_path(state: dict) -> None:
+    """End of the run: where the difficulty started and every move it made."""
+    changes = state.get("difficulty_history", [])
+    path = [state.get("difficulty", "?")] + [change.new for change in changes]
+    if not changes:
+        print(f"Difficulty path: {path[0]} (unchanged)")
+        return
+    print(f"Difficulty path: {' -> '.join(path)}")
 
 
 def print_token_usage() -> None:
@@ -352,6 +372,13 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help="print the plan before the interview, scores and decisions after each answer",
     )
+    parser.add_argument(
+        "--user-id",
+        default=USER_ID,
+        metavar="ID",
+        help="user id for memory; weak topics chain across its sessions "
+        "(default: %(default)s)",
+    )
     resume_group = parser.add_mutually_exclusive_group()
     resume_group.add_argument(
         "--resume",
@@ -374,7 +401,7 @@ def main(argv: list[str] | None = None) -> None:
         "role": role,
         "level": level,
         "difficulty": difficulty,
-        "user_id": USER_ID,
+        "user_id": args.user_id,
         "session_id": session_id,
     }
     inputs.update(resume_inputs(args))
@@ -386,7 +413,7 @@ def main(argv: list[str] | None = None) -> None:
         )
     elif inputs.get("resume_summary"):
         print(f"Resume: text loaded from {args.resume} (analyzed at start)")
-    print(f"\nuser_id={USER_ID} session_id={session_id}")
+    print(f"\nuser_id={args.user_id} session_id={session_id}")
     run_interview(inputs, verbose=args.verbose)
 
 

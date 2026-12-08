@@ -177,6 +177,7 @@ def _carry_weak_topics(
     target_name = _DIFFICULTY_NAME[target_rank]
     items = [item.model_copy() for item in plan.items]
     carried: list[str] = []
+    used_slots: set[int] = set()  # never overwrite an earlier carried topic
     last = len(items) - 1
 
     def _resume_projects() -> int:
@@ -199,6 +200,7 @@ def _carry_weak_topics(
         )
         if match is not None:
             # Already planned: drop it a step when the ramp still allows it.
+            used_slots.add(match)
             if match not in (0, last):
                 previous = _DIFFICULTY_RANK[items[match - 1].target_difficulty]
                 current = _DIFFICULTY_RANK[items[match].target_difficulty]
@@ -207,6 +209,8 @@ def _carry_weak_topics(
             carried.append(topic)
             continue
         for index in range(1, last):
+            if index in used_slots:
+                continue  # a previous weak topic sits here
             item = items[index]
             if item.kind == "resume_project" and _resume_projects() <= 1:
                 continue  # never drop the only resume project
@@ -222,6 +226,7 @@ def _carry_weak_topics(
                 max_followups=followup_cap,
                 project_ref=project_ref,
             )
+            used_slots.add(index)
             carried.append(topic)
             break
         else:
