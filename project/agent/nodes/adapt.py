@@ -43,12 +43,14 @@ def make_adapt_node(
         last = state.history[-1] if state.history else None
         if last is None or last.evaluation is None:
             updates["adapt_decision"] = "hold: no evaluated answer on this turn"
+            updates["hint_flag"] = False
             return updates
         if last.is_follow_up:
             updates["adapt_decision"] = (
                 "hold: follow-up chain in progress - change deferred to the "
                 "next main question"
             )
+            updates["hint_flag"] = False
             return updates
 
         current = state.current_difficulty or _plan_target(state) or state.difficulty
@@ -68,6 +70,7 @@ def make_adapt_node(
             config=interview.difficulty,
         )
         updates["adapt_decision"] = f"{decision.decision}: {decision.reason}"
+        updates["hint_flag"] = decision.hint_flag
         if decision.decision != "hold":
             updates["current_difficulty"] = decision.new_difficulty
             updates["turns_since_change"] = 0

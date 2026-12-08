@@ -1,7 +1,8 @@
 """LangGraph wiring for the interview loop (Day 2: real loop, Day 3: planning).
 
 Flow: START -> [analyze_resume] -> plan -> ask -> wait_for_answer -> evaluate
-      -> adapt -> decide -> ask | end
+      -> adapt -> hint -> decide -> ask | end
+      (a hint routes back to wait_for_answer so the candidate retries)
 
 ``analyze_resume`` runs only when the session carries resume text; a
 pre-parsed analysis (--resume-json) goes straight to ``plan``.
@@ -35,6 +36,7 @@ from .nodes import ask as ask_nodes
 from .nodes import decide as decide_nodes
 from .nodes import end as end_nodes
 from .nodes import evaluate as evaluate_nodes
+from .nodes import hint as hint_nodes
 from .nodes import plan as plan_nodes
 from .planning import InterviewPlan
 from .resume_contract import ResumeAnalysis
@@ -83,6 +85,7 @@ def build_graph(
         evaluate_nodes.make_evaluate_node(evaluator, interview),
     )
     graph.add_node("adapt", adapt_nodes.make_adapt_node(interview))
+    graph.add_node("hint", hint_nodes.make_hint_node(llm, interview))
     graph.add_node(
         "decide",
         decide_nodes.make_decide_node(interview),
@@ -99,7 +102,14 @@ def build_graph(
     graph.add_edge("ask", "wait_for_answer")
     graph.add_edge("wait_for_answer", "evaluate")
     graph.add_edge("evaluate", "adapt")
-    graph.add_edge("adapt", "decide")
+    graph.add_edge("adapt", "hint")
+    graph.add_conditional_edges(
+        "hint",
+        # A pending hint means "show it and let the candidate retry the same
+        # question"; otherwise the interview continues into decide.
+        lambda state: "wait_for_answer" if state.pending_hint else "decide",
+        {"wait_for_answer": "wait_for_answer", "decide": "decide"},
+    )
     graph.add_conditional_edges(
         "decide",
         lambda state: state.next_action,

@@ -231,17 +231,28 @@ def run_interview(inputs: dict, verbose: bool = False) -> dict:
         _print_plan(result)
     question_number = 1
     while "__interrupt__" in result:
-        question = result["__interrupt__"][0].value["question"]
-        print(f"\n--- Question {question_number} ---")
-        print(question)
+        payload = result["__interrupt__"][0].value
+        hint_text = payload.get("hint", "")
+        if hint_text:
+            # Day 4: a hint interrupt retries the SAME question.
+            print(f"\nHint (question {question_number}):")
+            print(hint_text)
+            print("Try that question again:")
+        else:
+            print(f"\n--- Question {question_number} ---")
+            print(payload["question"])
         answer = read_answer()
         if answer is None:
             print("Ending the interview early.")
             break
         result = graph.invoke(Command(resume=answer), config)
+        neutral = result.get("neutral_line", "")
+        if neutral:
+            print(neutral)
         if verbose:
             _print_turn_detail(result)
-        question_number += 1
+        if not hint_text:
+            question_number += 1
     final = graph.get_state(config).values
     print_summary(final)
     print_token_usage()

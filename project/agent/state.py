@@ -99,6 +99,22 @@ class InterviewState(BaseModel):
         default="", description="Last controller verdict, one line (--verbose)"
     )
 
+    # --- hints (Day 4) ---
+    hint_flag: bool = Field(
+        default=False,
+        description="Set by adapt: the candidate is struggling on this answer",
+    )
+    pending_hint: str = Field(
+        default="", description="Hint to show with the next interrupt (cleared on answer)"
+    )
+    hints_used: int = Field(
+        default=0, description="Hints given for the CURRENT question (reset by ask)"
+    )
+    hints_total: int = Field(default=0, description="Hints given in this session")
+    neutral_line: str = Field(
+        default="", description="One neutral line when a hinted retry still fails"
+    )
+
     # --- internal control flow ---
     decision: Literal["start", "follow_up", "next_topic", "end"] = Field(
         default="start", description="What the decide node chose after the last answer"

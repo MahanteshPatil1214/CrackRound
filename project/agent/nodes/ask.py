@@ -90,8 +90,13 @@ def make_ask_node(
     def ask(state: InterviewState) -> dict:
         """Ask the next question for the current topic (opening or follow-up)."""
         if state.decision == "follow_up":
-            return _ask_followup(llm, levels, interview, state)
-        return _ask_opening(llm, levels, interview, state)
+            updates = _ask_followup(llm, levels, interview, state)
+        else:
+            updates = _ask_opening(llm, levels, interview, state)
+        # New question: the hint budget and any stale neutral line start over.
+        updates["hints_used"] = 0
+        updates["neutral_line"] = ""
+        return updates
 
     return ask
 
@@ -338,11 +343,17 @@ def wait_for_answer(state: InterviewState) -> dict:
     no turn is recorded and decide() ends the interview without scoring it.
     """
     answer = interrupt(
-        {"question": state.current_question, "topic": state.current_topic}
+        {
+            "question": state.current_question,
+            "topic": state.current_topic,
+            # Day 4: a pending hint rides along so the runner can show it
+            # before the candidate retries the same question.
+            "hint": state.pending_hint,
+        }
     )
     text = str(answer)
     if text.strip().lower() == "end":
-        return {"end_requested": True}
+        return {"end_requested": True, "pending_hint": ""}
     turn = Turn(
         question=state.current_question,
         answer=text,
@@ -351,4 +362,4 @@ def wait_for_answer(state: InterviewState) -> dict:
         question_id=state.current_question_id,
         expected_points=state.current_expected_points,
     )
-    return {"history": [*state.history, turn]}
+    return {"history": [*state.history, turn], "pending_hint": ""}
