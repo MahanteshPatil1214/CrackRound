@@ -125,6 +125,8 @@ class LLMClient:
         mode = variables.get("mode", "opening")
         if mode == "follow-up":
             name = "offline_followup_v1.md"
+        elif mode == "hint":
+            name = "offline_hint_v1.md"
         elif mode == "plan":
             # The stub cannot invent a plan; it echoes the caller's default
             # plan JSON, which the plan node then validates like any reply.

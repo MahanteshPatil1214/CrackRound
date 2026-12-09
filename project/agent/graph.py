@@ -1,10 +1,14 @@
 """LangGraph wiring for the interview loop (Day 2: real loop, Day 3: planning).
 
 Flow: START -> [analyze_resume] -> plan -> ask -> wait_for_answer -> evaluate
-      -> decide -> ask | end
+      -> adapt -> hint -> decide -> ask | end
+      (a hint routes back to wait_for_answer so the candidate retries)
 
 ``analyze_resume`` runs only when the session carries resume text; a
 pre-parsed analysis (--resume-json) goes straight to ``plan``.
+
+Day 4: ``adapt`` runs the rule-based difficulty controller between evaluate
+and decide, so the next question is asked at the adapted difficulty.
 
 Config is loaded once through the typed loaders in agent/config_loader.py:
 levels.yaml supplies level/difficulty semantics, interview.yaml every
@@ -24,12 +28,15 @@ from llm.client import LLMClient, get_llm_client
 
 from .config_loader import InterviewConfig, LevelsFile, load_interview, load_levels
 from .contracts import EvaluatorProtocol
+from .difficulty import DifficultyChange
 from .mock_resume_analyzer import load_resume_analyzer
+from .nodes import adapt as adapt_nodes
 from .nodes import analyze_resume as analyze_nodes
 from .nodes import ask as ask_nodes
 from .nodes import decide as decide_nodes
 from .nodes import end as end_nodes
 from .nodes import evaluate as evaluate_nodes
+from .nodes import hint as hint_nodes
 from .nodes import plan as plan_nodes
 from .planning import InterviewPlan
 from .resume_contract import ResumeAnalysis
@@ -70,13 +77,19 @@ def build_graph(
         "analyze_resume",
         analyze_nodes.make_analyze_resume_node(analyzer),
     )
-    graph.add_node("plan", plan_nodes.make_plan_node(llm, levels, interview))
+    graph.add_node(
+        "plan",
+        # Day 4: memory lets the planner revisit weak topics from earlier sessions.
+        plan_nodes.make_plan_node(llm, levels, interview, memory=memory),
+    )
     graph.add_node("ask", ask_nodes.make_ask_node(llm, levels, interview))
     graph.add_node("wait_for_answer", ask_nodes.wait_for_answer)
     graph.add_node(
         "evaluate",
         evaluate_nodes.make_evaluate_node(evaluator, interview),
     )
+    graph.add_node("adapt", adapt_nodes.make_adapt_node(interview))
+    graph.add_node("hint", hint_nodes.make_hint_node(llm, interview))
     graph.add_node(
         "decide",
         decide_nodes.make_decide_node(interview),
@@ -92,7 +105,15 @@ def build_graph(
     graph.add_edge("plan", "ask")
     graph.add_edge("ask", "wait_for_answer")
     graph.add_edge("wait_for_answer", "evaluate")
-    graph.add_edge("evaluate", "decide")
+    graph.add_edge("evaluate", "adapt")
+    graph.add_edge("adapt", "hint")
+    graph.add_conditional_edges(
+        "hint",
+        # A pending hint means "show it and let the candidate retry the same
+        # question"; otherwise the interview continues into decide.
+        lambda state: "wait_for_answer" if state.pending_hint else "decide",
+        {"wait_for_answer": "wait_for_answer", "decide": "decide"},
+    )
     graph.add_conditional_edges(
         "decide",
         lambda state: state.next_action,
@@ -110,6 +131,7 @@ def build_graph(
                     Turn,
                     InterviewPlan,
                     ResumeAnalysis,
+                    DifficultyChange,
                 ]
             )
         )

@@ -10,7 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from llm.client import PROJECT_ROOT
 
@@ -65,11 +65,36 @@ class AnswerConfig(BaseModel):
         return cleaned
 
 
+class DifficultyControllerConfig(BaseModel):
+    """Day 4: thresholds for the rule-based difficulty controller."""
+
+    step_up_threshold: float = Field(gt=0, le=5)
+    step_down_threshold: float = Field(gt=0, le=5)
+    window: int = Field(ge=1)
+    cooldown_turns: int = Field(ge=0)
+    extreme_low: float = Field(gt=0, le=5)
+    extreme_high: float = Field(gt=0, le=5)
+
+    @model_validator(mode="after")
+    def _thresholds_ordered(self) -> "DifficultyControllerConfig":
+        """Step down must sit below step up, and the extremes must bracket them."""
+        if self.step_down_threshold >= self.step_up_threshold:
+            raise ValueError("step_down_threshold must be below step_up_threshold")
+        if not self.extreme_low <= self.step_down_threshold:
+            raise ValueError("extreme_low must be at or below step_down_threshold")
+        if not self.extreme_high >= self.step_up_threshold:
+            raise ValueError("extreme_high must be at or above step_up_threshold")
+        return self
+
+
 class InterviewConfig(BaseModel):
     """Everything the decide/evaluate nodes need, from config/interview.yaml."""
 
     max_main_questions: int = Field(ge=1)
     pass_score: float = Field(gt=0, le=5)
+    difficulty: DifficultyControllerConfig
+    weak_topic_threshold: float = Field(gt=0, le=5)
+    max_hints_per_question: int = Field(ge=0)
     follow_up: FollowUpConfig
     answers: AnswerConfig
 

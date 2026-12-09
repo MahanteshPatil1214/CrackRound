@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from .contracts import EvaluatorOutput
+from .difficulty import DifficultyChange
 from .planning import InterviewPlan
 from .resume_contract import ResumeAnalysis
 
@@ -80,6 +81,44 @@ class InterviewState(BaseModel):
     )
     current_expected_points: list[str] = Field(
         default_factory=list, description="Expected points for the pending question"
+    )
+
+    # --- difficulty adaptation (Day 4) ---
+    # Live difficulty the ask node uses; empty until the controller changes it,
+    # so the plan's target_difficulty drives the ramp until the first change.
+    current_difficulty: str = Field(
+        default="", description="Controller's live difficulty ('' = follow the plan)"
+    )
+    difficulty_history: list[DifficultyChange] = Field(
+        default_factory=list, description="Applied difficulty changes, in order"
+    )
+    turns_since_change: int = Field(
+        default=0, description="Turns since the last difficulty change (0 = just changed)"
+    )
+    adapt_decision: str = Field(
+        default="", description="Last controller verdict, one line (--verbose)"
+    )
+
+    # --- hints (Day 4) ---
+    hint_flag: bool = Field(
+        default=False,
+        description="Set by adapt: the candidate is struggling on this answer",
+    )
+    pending_hint: str = Field(
+        default="", description="Hint to show with the next interrupt (cleared on answer)"
+    )
+    hints_used: int = Field(
+        default=0, description="Hints given for the CURRENT question (reset by ask)"
+    )
+    hints_total: int = Field(default=0, description="Hints given in this session")
+    neutral_line: str = Field(
+        default="", description="One neutral line when a hinted retry still fails"
+    )
+
+    # --- cross-session memory (Day 4) ---
+    carried_weak_topics: list[str] = Field(
+        default_factory=list,
+        description="Weak topics pulled into this plan from earlier sessions",
     )
 
     # --- internal control flow ---

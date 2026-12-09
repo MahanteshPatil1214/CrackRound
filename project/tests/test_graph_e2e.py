@@ -132,14 +132,22 @@ def test_empty_answer_is_skipped_and_interview_continues() -> None:
     assert final["weak_topics"] == []  # unevaluated topic1 cannot be weak
 
 
-def test_i_dont_know_never_gets_a_follow_up() -> None:
-    """A short 'I don't know' is scored but moves on without a probe."""
-    final, _ = _run(["I don't know", CLEAN_ANSWER, CLEAN_ANSWER,
-                     CLEAN_ANSWER, CLEAN_ANSWER])
+def test_i_dont_know_gets_one_hint_and_a_retry() -> None:
+    """A short 'I don't know' gets ONE hint, then the same question is retried.
+
+    Day 4: the candidate is not dropped for saying "I don't know" - they get
+    one short hint (never two), retry the same question, and the interview
+    then continues with the normal decide rules.
+    """
+    final, llm = _run(["I don't know", CLEAN_ANSWER, CLEAN_ANSWER,
+                       CLEAN_ANSWER, CLEAN_ANSWER, CLEAN_ANSWER])
 
     assert final["completed"] is True
-    assert len(final["history"]) == 5
-    assert all(t.is_follow_up is False for t in final["history"])
+    hint_calls = [c for c in llm.calls if c["variables"].get("mode") == "hint"]
+    assert len(hint_calls) == 1  # exactly one hint, never two
+    retry = final["history"][1]
+    assert retry.question == final["history"][0].question  # SAME question again
+    assert retry.is_follow_up is False  # a retry, not a new follow-up question
     assert final["history"][0].evaluation is not None  # still scored
     assert final["weak_topics"] == ["programming_fundamentals"]
 

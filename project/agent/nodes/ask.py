@@ -52,7 +52,15 @@ def _plan_item(state: InterviewState) -> PlanItem | None:
 
 
 def _difficulty_for(state: InterviewState) -> str:
-    """Depth for this turn: the plan item's target, else the session difficulty."""
+    """Depth for this turn: the controller's live difficulty, else the plan's.
+
+    The plan item's ``target_difficulty`` is only the START value (it drives
+    the ramp until the adapt node changes difficulty); once state carries a
+    ``current_difficulty`` the controller is in charge and the ask node uses it
+    for both bank lookup and question generation.
+    """
+    if state.current_difficulty:
+        return state.current_difficulty
     item = _plan_item(state)
     return item.target_difficulty if item else state.difficulty
 
@@ -82,8 +90,13 @@ def make_ask_node(
     def ask(state: InterviewState) -> dict:
         """Ask the next question for the current topic (opening or follow-up)."""
         if state.decision == "follow_up":
-            return _ask_followup(llm, levels, interview, state)
-        return _ask_opening(llm, levels, interview, state)
+            updates = _ask_followup(llm, levels, interview, state)
+        else:
+            updates = _ask_opening(llm, levels, interview, state)
+        # New question: the hint budget and any stale neutral line start over.
+        updates["hints_used"] = 0
+        updates["neutral_line"] = ""
+        return updates
 
     return ask
 
@@ -330,11 +343,17 @@ def wait_for_answer(state: InterviewState) -> dict:
     no turn is recorded and decide() ends the interview without scoring it.
     """
     answer = interrupt(
-        {"question": state.current_question, "topic": state.current_topic}
+        {
+            "question": state.current_question,
+            "topic": state.current_topic,
+            # Day 4: a pending hint rides along so the runner can show it
+            # before the candidate retries the same question.
+            "hint": state.pending_hint,
+        }
     )
     text = str(answer)
     if text.strip().lower() == "end":
-        return {"end_requested": True}
+        return {"end_requested": True, "pending_hint": ""}
     turn = Turn(
         question=state.current_question,
         answer=text,
@@ -343,4 +362,4 @@ def wait_for_answer(state: InterviewState) -> dict:
         question_id=state.current_question_id,
         expected_points=state.current_expected_points,
     )
-    return {"history": [*state.history, turn]}
+    return {"history": [*state.history, turn], "pending_hint": ""}

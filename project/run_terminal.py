@@ -2,7 +2,7 @@
 
 Usage:
     cd project
-    python run_terminal.py [--verbose] [--resume FILE | --resume-json FILE]
+    python run_terminal.py [--verbose] [--user-id ID] [--resume FILE | --resume-json FILE]
 
 Pick a role, level and difficulty; answer each question in the console.
 Answers may span multiple lines or be pasted code - submit with an empty
@@ -19,8 +19,10 @@ Resume input:
                         (data/sample_resumes/*.json are exactly this shape).
 
 --verbose prints the plan and its rationale before the first question, then
-after every answer the scores, the decision taken and its reason. Normal mode
-shows only the conversation.
+after every answer the scores, the decision taken and its reason, plus the
+difficulty controller's verdict and the difficulty now in use. Normal mode
+shows only the conversation. --user-id picks whose memory the session reads
+and writes: two sessions with the same user id chain their weak topics.
 """
 from __future__ import annotations
 
@@ -33,11 +35,15 @@ from typing import Any
 
 from langgraph.types import Command
 
-from agent.config_loader import load_levels
+from agent.config_loader import load_interview, load_levels
 from agent.graph import build_graph
 from agent.resume_contract import ResumeAnalysis
+from agent.session_memory import (
+    build_memory,
+    save_session_answers,
+    session_weak_topics,
+)
 from llm.client import get_llm_client
-from memory.sqlite_store import SQLiteMemory
 
 USER_ID = "test_user"  # Day 1: single test user until login exists (Phase 2)
 
@@ -208,18 +214,23 @@ def _print_turn_detail(result: dict) -> None:
     reason = result.get("decision_reason", "")
     if decision:
         print(f"  [verbose] decision: {decision} - {reason}")
+    controller = result.get("adapt_decision", "")
+    if controller:
+        live = result.get("current_difficulty") or result.get("difficulty", "")
+        print(f"  [verbose] controller: {controller} (difficulty: {live})")
 
 
 def run_interview(inputs: dict, verbose: bool = False) -> dict:
     """Drive the graph in the console until it ends; return final state values."""
-    memory = SQLiteMemory()
-    memory.create_session(
-        session_id=inputs["session_id"],
-        user_id=inputs["user_id"],
-        role=inputs.get("role", ""),
-        level=inputs.get("level", ""),
-        difficulty=inputs.get("difficulty", ""),
-    )
+    memory = build_memory()  # MEMORY=mock|sqlite (Day 4)
+    if hasattr(memory, "create_session"):
+        memory.create_session(
+            session_id=inputs["session_id"],
+            user_id=inputs["user_id"],
+            role=inputs.get("role", ""),
+            level=inputs.get("level", ""),
+            difficulty=inputs.get("difficulty", ""),
+        )
     graph = build_graph(memory=memory)
     config = {"configurable": {"thread_id": inputs["session_id"]}}
     result = graph.invoke(inputs, config)
@@ -227,29 +238,50 @@ def run_interview(inputs: dict, verbose: bool = False) -> dict:
         _print_plan(result)
     question_number = 1
     while "__interrupt__" in result:
-        question = result["__interrupt__"][0].value["question"]
-        print(f"\n--- Question {question_number} ---")
-        print(question)
+        payload = result["__interrupt__"][0].value
+        hint_text = payload.get("hint", "")
+        if hint_text:
+            # Day 4: a hint interrupt retries the SAME question.
+            print(f"\nHint (question {question_number}):")
+            print(hint_text)
+            print("Try that question again:")
+        else:
+            print(f"\n--- Question {question_number} ---")
+            print(payload["question"])
         answer = read_answer()
         if answer is None:
             print("Ending the interview early.")
             break
         result = graph.invoke(Command(resume=answer), config)
+        neutral = result.get("neutral_line", "")
+        if neutral:
+            print(neutral)
         if verbose:
             _print_turn_detail(result)
-        question_number += 1
+        if not hint_text:
+            question_number += 1
     final = graph.get_state(config).values
-    print_summary(final)
+    saved = save_session_answers(memory, final)  # best-effort, never raises
+    if hasattr(memory, "complete_session"):
+        memory.complete_session(inputs["session_id"])
+    weak = session_weak_topics(final, load_interview().weak_topic_threshold)
+    if saved:
+        print(f"\nSaved {saved} answers to memory for user {inputs['user_id']}.")
+    print_summary(final, weak_topics=weak)
     print_token_usage()
     _print_session_cost(memory, inputs["session_id"])
     return final
 
 
-def print_summary(state: dict) -> None:
+def print_summary(state: dict, weak_topics: list[str] | None = None) -> None:
     """Print per-question scores and the end-of-interview summary.
 
     The summary covers the average per criterion and the topics covered,
     so the candidate leaves with a clear picture of the session.
+    ``weak_topics`` are this session's topics below weak_topic_threshold
+    (config/interview.yaml), computed by agent/session_memory.py.
+    Day 4 adds the difficulty path taken and the weak topics carried into
+    this plan from earlier sessions of the same user.
     """
     history = state.get("history", [])
     print("\n" + "=" * 60)
@@ -286,11 +318,27 @@ def print_summary(state: dict) -> None:
         print(f"Overall: {sum(averages) / len(averages):.1f}/5 "
               f"across {len(averages)} evaluated answers")
     print(f"Topics covered: {', '.join(topics) if topics else 'none'}")
-    weak = state.get("weak_topics", [])
+    weak = weak_topics if weak_topics is not None else state.get("weak_topics", [])
     print(f"Weak topics: {', '.join(weak) if weak else 'none below the pass score'}")
+    carried = state.get("carried_weak_topics", [])
+    print(
+        "Weak topics carried from earlier sessions: "
+        + (", ".join(carried) if carried else "none")
+    )
+    _print_difficulty_path(state)
     _print_plan_coverage(state)
     print(f"Session: user_id={state.get('user_id')} "
           f"session_id={state.get('session_id')}")
+
+
+def _print_difficulty_path(state: dict) -> None:
+    """End of the run: where the difficulty started and every move it made."""
+    changes = state.get("difficulty_history", [])
+    path = [state.get("difficulty", "?")] + [change.new for change in changes]
+    if not changes:
+        print(f"Difficulty path: {path[0]} (unchanged)")
+        return
+    print(f"Difficulty path: {' -> '.join(path)}")
 
 
 def print_token_usage() -> None:
@@ -302,8 +350,10 @@ def print_token_usage() -> None:
           f"{prompt_total} prompt + {completion_total} completion")
 
 
-def _print_session_cost(memory: SQLiteMemory, session_id: str) -> None:
-    """Print evaluator-side token usage persisted to the DB."""
+def _print_session_cost(memory: object, session_id: str) -> None:
+    """Print evaluator-side token usage persisted to the DB (no-op for the mock)."""
+    if not hasattr(memory, "get_session_cost"):
+        return
     cost = memory.get_session_cost(session_id)
     if cost["call_count"] == 0:
         return  # mock evaluator — nothing was logged
@@ -321,6 +371,13 @@ def main(argv: list[str] | None = None) -> None:
         "--verbose",
         action="store_true",
         help="print the plan before the interview, scores and decisions after each answer",
+    )
+    parser.add_argument(
+        "--user-id",
+        default=USER_ID,
+        metavar="ID",
+        help="user id for memory; weak topics chain across its sessions "
+        "(default: %(default)s)",
     )
     resume_group = parser.add_mutually_exclusive_group()
     resume_group.add_argument(
@@ -344,7 +401,7 @@ def main(argv: list[str] | None = None) -> None:
         "role": role,
         "level": level,
         "difficulty": difficulty,
-        "user_id": USER_ID,
+        "user_id": args.user_id,
         "session_id": session_id,
     }
     inputs.update(resume_inputs(args))
@@ -356,7 +413,7 @@ def main(argv: list[str] | None = None) -> None:
         )
     elif inputs.get("resume_summary"):
         print(f"Resume: text loaded from {args.resume} (analyzed at start)")
-    print(f"\nuser_id={USER_ID} session_id={session_id}")
+    print(f"\nuser_id={args.user_id} session_id={session_id}")
     run_interview(inputs, verbose=args.verbose)
 
 
