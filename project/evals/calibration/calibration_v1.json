@@ -1,0 +1,476 @@
+{
+  "version": "1.0",
+  "description": "30 calibration answers with human-consensus scores for evaluator calibration. Covers technical_concept (20) and behavioral (10) rubric types at poor/mediocre/good/excellent quality levels.",
+  "answers": [
+    {
+      "id": "tech_poor_01",
+      "quality": "poor",
+      "rubric_type": "technical_concept",
+      "level": "fresher",
+      "topic": "data_structures",
+      "question": "What is a linked list and when would you use one over an array?",
+      "answer": "Linked list is a data structure where elements are stored in nodes. It is better than array because it is dynamic. Arrays are static and linked lists are dynamic. I think linked list is faster than array for everything.",
+      "human_scores": {
+        "correctness": 2,
+        "depth": 1,
+        "examples": 1,
+        "clarity": 2
+      },
+      "human_notes": "Claims linked lists are faster 'for everything' which is wrong; no mention of pointer overhead, O(n) access, or any use case. No example at all."
+    },
+    {
+      "id": "tech_poor_02",
+      "quality": "poor",
+      "rubric_type": "technical_concept",
+      "level": "fresher",
+      "topic": "databases_sql",
+      "question": "What is the difference between SQL and NoSQL databases?",
+      "answer": "SQL databases use SQL language and NoSQL databases don't use SQL. SQL is relational and NoSQL is non-relational. MongoDB is NoSQL and MySQL is SQL. That's the main difference between them.",
+      "human_scores": {
+        "correctness": 2,
+        "depth": 1,
+        "examples": 1,
+        "clarity": 2
+      },
+      "human_notes": "Only surface-level naming; no discussion of schema flexibility, consistency trade-offs, or when to pick one over the other. Mentions products but not as real examples."
+    },
+    {
+      "id": "tech_poor_03",
+      "quality": "poor",
+      "rubric_type": "technical_concept",
+      "level": "fresher",
+      "topic": "python",
+      "question": "What is the difference between a list and a tuple in Python?",
+      "answer": "List uses square brackets and tuple uses round brackets. List is mutable and tuple is immutable. I always use lists because tuples are not useful. That's about it.",
+      "human_scores": {
+        "correctness": 2,
+        "depth": 1,
+        "examples": 1,
+        "clarity": 1
+      },
+      "human_notes": "Knows syntax and mutability difference but dismisses tuples as useless — misses hashability, dict keys, function returns, named tuples. No example. Terse and dismissive tone."
+    },
+    {
+      "id": "tech_poor_04",
+      "quality": "poor",
+      "rubric_type": "technical_concept",
+      "level": "fresher",
+      "topic": "networking",
+      "question": "What happens when you type a URL in the browser and press enter?",
+      "answer": "The browser sends a request to the server and the server sends back the page. It uses HTTP protocol. The page loads in the browser. That's how websites work basically.",
+      "human_scores": {
+        "correctness": 1,
+        "depth": 1,
+        "examples": 1,
+        "clarity": 2
+      },
+      "human_notes": "Skips DNS resolution, TCP handshake, TLS, rendering pipeline — essentially no substance. Not technically wrong but so incomplete it shows no understanding."
+    },
+    {
+      "id": "tech_poor_05",
+      "quality": "poor",
+      "rubric_type": "technical_concept",
+      "level": "fresher",
+      "topic": "concurrency",
+      "question": "What is the difference between a process and a thread?",
+      "answer": "Process is a program that is running. Thread is a lightweight process. A process can have multiple threads. Threads share memory but processes don't. I think that's the main points.",
+      "human_scores": {
+        "correctness": 2,
+        "depth": 1,
+        "examples": 1,
+        "clarity": 2
+      },
+      "human_notes": "Hits the textbook one-liner about shared memory but no depth — no mention of context switching cost, GIL in Python, race conditions, or any real scenario. Sounds memorised."
+    },
+    {
+      "id": "tech_mediocre_01",
+      "quality": "mediocre",
+      "rubric_type": "technical_concept",
+      "level": "fresher",
+      "topic": "data_structures",
+      "question": "Explain how a stack works and give an example use case.",
+      "answer": "A stack is a LIFO data structure — last in, first out. You push elements onto the top and pop them off the top. It's like a stack of plates where you can only take the top one. Stacks are used in function call management where each function call is pushed onto the call stack. The time complexity for push and pop is O(1).",
+      "human_scores": {
+        "correctness": 3,
+        "depth": 2,
+        "examples": 3,
+        "clarity": 3
+      },
+      "human_notes": "Correct basics with the plates analogy and call stack mention, but doesn't explore overflow, underlying implementations (array vs linked list), or other use cases like expression parsing."
+    },
+    {
+      "id": "tech_mediocre_02",
+      "quality": "mediocre",
+      "rubric_type": "technical_concept",
+      "level": "fresher",
+      "topic": "databases_sql",
+      "question": "What is normalisation in databases?",
+      "answer": "Normalisation is the process of organising data in a database to reduce redundancy. There are different normal forms like 1NF, 2NF, 3NF. First normal form means each column should have atomic values. The idea is to split tables so that the same data isn't repeated in multiple places. This makes updates easier because you only change data in one place.",
+      "human_scores": {
+        "correctness": 3,
+        "depth": 2,
+        "examples": 2,
+        "clarity": 3
+      },
+      "human_notes": "Correct overview and touches on 1NF, but doesn't explain 2NF/3NF at all, doesn't mention trade-offs with query joins, and gives no concrete table example."
+    },
+    {
+      "id": "tech_mediocre_03",
+      "quality": "mediocre",
+      "rubric_type": "technical_concept",
+      "level": "junior",
+      "topic": "python",
+      "question": "What are Python decorators and how do they work?",
+      "answer": "Decorators are a way to modify or extend the behaviour of a function without changing its code. You put @decorator_name above the function definition. Basically a decorator is a function that takes another function as an argument and returns a new function. They're commonly used for things like logging, authentication, and caching. Flask uses @app.route as a decorator for URL routing.",
+      "human_scores": {
+        "correctness": 3,
+        "depth": 2,
+        "examples": 3,
+        "clarity": 3
+      },
+      "human_notes": "Correct definition and mentions Flask, but doesn't show how one is written (wrapper pattern, functools.wraps), or explain closure mechanics. Relies on naming use cases without depth."
+    },
+    {
+      "id": "tech_mediocre_04",
+      "quality": "mediocre",
+      "rubric_type": "technical_concept",
+      "level": "fresher",
+      "topic": "api_design",
+      "question": "What is a REST API and what makes it RESTful?",
+      "answer": "REST stands for Representational State Transfer. A REST API uses HTTP methods like GET, POST, PUT, DELETE to perform CRUD operations on resources. Each resource has a URL endpoint. It's stateless, meaning the server doesn't store client state between requests. Most web applications use REST APIs for the backend communication with the frontend.",
+      "human_scores": {
+        "correctness": 3,
+        "depth": 2,
+        "examples": 2,
+        "clarity": 3
+      },
+      "human_notes": "Hits the standard bullet points (HTTP methods, stateless) but doesn't discuss HATEOAS, resource naming conventions, status codes, versioning, or give a concrete endpoint example."
+    },
+    {
+      "id": "tech_mediocre_05",
+      "quality": "mediocre",
+      "rubric_type": "technical_concept",
+      "level": "fresher",
+      "topic": "system_design",
+      "question": "What is caching and why is it important?",
+      "answer": "Caching means storing frequently accessed data in a faster storage layer so you don't have to fetch it from the slower source every time. Redis is a popular caching tool. It sits between your application and the database. When a request comes in, you first check the cache — if the data is there it's a cache hit, otherwise you go to the database. This reduces latency and load on the database.",
+      "human_scores": {
+        "correctness": 3,
+        "depth": 2,
+        "examples": 2,
+        "clarity": 3
+      },
+      "human_notes": "Correct and clear at a surface level, mentions Redis and hit/miss, but no discussion of invalidation strategies, TTL, cache stampede, write-through vs write-back, or specific numbers."
+    },
+    {
+      "id": "tech_good_01",
+      "quality": "good",
+      "rubric_type": "technical_concept",
+      "level": "fresher",
+      "topic": "data_structures",
+      "question": "What is a binary search tree and what's its time complexity?",
+      "answer": "A binary search tree is a tree where each node has at most two children, and for every node, all values in the left subtree are smaller and all values in the right subtree are larger. This property lets you do binary search — at each node you go left or right, cutting the search space in half. So search, insert, and delete are all O(log n) on average. But the worst case is O(n) if the tree becomes skewed, like if you insert sorted data — it basically becomes a linked list. That's why self-balancing trees like AVL or Red-Black trees exist. For example, in my college project I used a BST to implement an in-memory phone directory where I could look up contacts by name efficiently.",
+      "human_scores": {
+        "correctness": 4,
+        "depth": 4,
+        "examples": 3,
+        "clarity": 4
+      },
+      "human_notes": "Covers the invariant, average and worst case complexity, skew problem, and mentions self-balancing variants. Example is relevant but not deeply explained."
+    },
+    {
+      "id": "tech_good_02",
+      "quality": "good",
+      "rubric_type": "technical_concept",
+      "level": "junior",
+      "topic": "databases_sql",
+      "question": "What are database transactions and what does ACID mean?",
+      "answer": "A transaction is a sequence of database operations that are treated as a single unit — either all of them succeed or none of them do. ACID stands for Atomicity, Consistency, Isolation, and Durability. Atomicity means the transaction is all-or-nothing. Consistency ensures the database moves from one valid state to another. Isolation means concurrent transactions don't interfere with each other — though in practice there are different isolation levels like Read Committed and Serializable that trade off performance for strictness. Durability means once committed, the data survives a crash. For example, in a bank transfer you debit one account and credit another — if the system crashes after the debit, atomicity ensures the debit is rolled back so money doesn't disappear.",
+      "human_scores": {
+        "correctness": 4,
+        "depth": 3,
+        "examples": 4,
+        "clarity": 4
+      },
+      "human_notes": "Solid ACID explanation with a good bank transfer example. Mentions isolation levels which shows awareness beyond textbook. Could go deeper on WAL, locking mechanisms."
+    },
+    {
+      "id": "tech_good_03",
+      "quality": "good",
+      "rubric_type": "technical_concept",
+      "level": "junior",
+      "topic": "python",
+      "question": "Explain Python's Global Interpreter Lock (GIL) and its impact.",
+      "answer": "The GIL is a mutex in CPython that allows only one thread to execute Python bytecode at a time. This means even on a multi-core machine, Python threads can't truly run in parallel for CPU-bound work. It exists because CPython's memory management — specifically reference counting — isn't thread-safe, so the GIL prevents race conditions on reference counts. For I/O-bound tasks like network calls, the GIL is released while waiting, so threading still helps there. For CPU-bound parallelism, you'd use multiprocessing instead, which spawns separate processes each with their own GIL. In a web scraping project I worked on, I used threading for the HTTP requests but switched to multiprocessing for parsing the HTML because that was CPU-bound.",
+      "human_scores": {
+        "correctness": 4,
+        "depth": 4,
+        "examples": 3,
+        "clarity": 4
+      },
+      "human_notes": "Accurate explanation linking GIL to reference counting, distinguishes I/O-bound vs CPU-bound correctly, and mentions the multiprocessing workaround. Example is practical but brief."
+    },
+    {
+      "id": "tech_good_04",
+      "quality": "good",
+      "rubric_type": "technical_concept",
+      "level": "fresher",
+      "topic": "networking",
+      "question": "What is TCP and how does it differ from UDP?",
+      "answer": "TCP is a connection-oriented protocol that guarantees reliable, ordered delivery of data. Before sending data, it establishes a connection with a three-way handshake — SYN, SYN-ACK, ACK. It handles retransmission of lost packets and flow control using windowing. UDP is connectionless — it just fires packets without guaranteeing delivery or order, which makes it faster but unreliable. You'd use TCP for things like web browsing and file transfers where data integrity matters. UDP is better for real-time applications like video streaming or online gaming where a dropped frame is better than waiting for a retransmission. For example, DNS queries use UDP because they're small and a single retry is cheaper than the overhead of a TCP handshake.",
+      "human_scores": {
+        "correctness": 4,
+        "depth": 3,
+        "examples": 4,
+        "clarity": 4
+      },
+      "human_notes": "Strong comparison with handshake detail, flow control mention, and multiple concrete examples (DNS, gaming, streaming). Doesn't go into congestion control or packet structure."
+    },
+    {
+      "id": "tech_good_05",
+      "quality": "good",
+      "rubric_type": "technical_concept",
+      "level": "junior",
+      "topic": "api_design",
+      "question": "What is the difference between authentication and authorisation?",
+      "answer": "Authentication is verifying who you are — proving your identity. Authorisation is determining what you're allowed to do once your identity is confirmed. For example, when you log into a system with your username and password, that's authentication. But whether you can access the admin panel or only your own profile — that's authorisation. A common pattern is using JWTs: after authentication, the server issues a token containing the user's role. On subsequent requests, the server checks the token to authenticate and reads the role to authorise. In a project I built, we had three roles — admin, manager, and viewer — and the JWT claims determined which API endpoints each role could hit.",
+      "human_scores": {
+        "correctness": 4,
+        "depth": 3,
+        "examples": 4,
+        "clarity": 4
+      },
+      "human_notes": "Clear distinction with a good JWT-based example from a real project. Could discuss OAuth2 flows, RBAC vs ABAC, or token refresh patterns for more depth."
+    },
+    {
+      "id": "tech_excellent_01",
+      "quality": "excellent",
+      "rubric_type": "technical_concept",
+      "level": "junior",
+      "topic": "data_structures",
+      "question": "What is a hash map and how does it handle collisions?",
+      "answer": "A hash map stores key-value pairs using a hash function to compute an index into an internal array of buckets. The hash function takes the key, produces an integer, and you mod it by the array size to get the index. The average case for get, put, and delete is O(1). Collisions happen when two different keys hash to the same index. There are two main strategies: chaining and open addressing. With chaining, each bucket holds a linked list (or in Java 8+, a balanced tree when the list exceeds 8 entries) of all entries that hashed there. With open addressing — like linear probing — you look at the next available slot. The load factor (entries / capacity) determines when to resize; Java's HashMap resizes at 0.75. When resizing, every key needs to be rehashed into the new larger array, which is an O(n) operation but amortised over many inserts it's still O(1). In a log analytics tool I built, I used Python's defaultdict (which is a hash map underneath) to count log levels across millions of lines — it processed 2GB of logs in under 30 seconds because the O(1) lookups meant it scaled linearly with file size.",
+      "human_scores": {
+        "correctness": 5,
+        "depth": 5,
+        "examples": 4,
+        "clarity": 5
+      },
+      "human_notes": "Textbook-accurate with nuanced details (Java 8 tree threshold, load factor, amortised rehashing). The log analytics example has real numbers. Only misses consistent hashing or hash function design."
+    },
+    {
+      "id": "tech_excellent_02",
+      "quality": "excellent",
+      "rubric_type": "technical_concept",
+      "level": "junior",
+      "topic": "databases_sql",
+      "question": "What is database indexing and what are the trade-offs?",
+      "answer": "A database index is a separate data structure — typically a B+ tree in most relational databases — that maps column values to the physical locations of rows on disk. Without an index, a query like SELECT * FROM users WHERE email = 'x@y.com' does a sequential scan of every row. With a B+ tree index on email, the database traverses the tree in O(log n) — for a table with 10 million rows, that's about 23 comparisons instead of 10 million. B+ trees are preferred over B-trees because all data pointers are in the leaf nodes, which are linked, making range queries efficient. The trade-offs: indexes consume disk space (a composite index on three columns can be significant), and every INSERT, UPDATE, or DELETE must also update the index, which slows writes. I learned this the hard way at my internship where adding 5 indexes to a heavily-written table increased insert latency from 2ms to 15ms. We had to drop two of them and use covering indexes instead — an index that includes all columns the query needs so the database never touches the actual table rows. PostgreSQL also supports partial indexes, where you index only rows matching a WHERE condition, which is great for tables where you mostly query active records.",
+      "human_scores": {
+        "correctness": 5,
+        "depth": 5,
+        "examples": 5,
+        "clarity": 5
+      },
+      "human_notes": "Exceptional: B+ tree internals, range query advantage, concrete numbers (10M rows, 23 comparisons), real internship story with latency impact, covering and partial indexes. Near-complete picture."
+    },
+    {
+      "id": "tech_excellent_03",
+      "quality": "excellent",
+      "rubric_type": "technical_concept",
+      "level": "junior",
+      "topic": "concurrency",
+      "question": "What is a deadlock and how would you prevent one?",
+      "answer": "A deadlock occurs when two or more threads are each waiting for a resource held by another, creating a circular dependency where none can proceed. The four necessary conditions are: mutual exclusion (only one thread can hold the resource), hold and wait (a thread holds one resource while waiting for another), no preemption (resources can't be forcibly taken), and circular wait. To prevent deadlocks, you break one of these conditions. The most practical approach is preventing circular wait by imposing a global ordering on resource acquisition — if all threads always acquire lock A before lock B, circular wait can't form. Another approach is using timeouts with tryLock-style APIs — if you can't acquire a lock within a timeout, you release everything and retry, which breaks the hold-and-wait condition. In a concurrent order processing system I worked on, we had inventory and payment services that needed locks on both resources. We assigned numeric IDs to each lockable resource and enforced ascending order. We also added deadlock detection logging: if a thread waited more than 5 seconds, it logged the lock graph so we could spot ordering violations in staging before they hit production.",
+      "human_scores": {
+        "correctness": 5,
+        "depth": 5,
+        "examples": 5,
+        "clarity": 4
+      },
+      "human_notes": "Nails all four Coffman conditions, gives two practical prevention strategies, and the project example includes both the solution and a monitoring approach. Slightly dense but thorough."
+    },
+    {
+      "id": "tech_excellent_04",
+      "quality": "excellent",
+      "rubric_type": "technical_concept",
+      "level": "junior",
+      "topic": "system_design",
+      "question": "How would you design a URL shortener?",
+      "answer": "At a high level, you need two operations: shorten (take a long URL, return a short code) and redirect (take a short code, return the original URL and issue a 301/302 redirect). For the short code, I'd use a base-62 encoding of an auto-increment ID from the database — 6 characters gives you 62^6 which is about 56 billion URLs, more than enough. The core table is just (id, short_code, long_url, created_at). For reads, which dominate, I'd put a Redis cache in front keyed by short_code — a redirect is just a cache lookup, and cache misses fall through to the database. Write-through caching on creation avoids cold cache issues. For high availability, the database would be a PostgreSQL primary with read replicas. If you need to go beyond a single primary for writes, you can shard by the first character of the short code, giving 62 shards. One important detail: I'd use 302 (temporary) redirects instead of 301 (permanent) so you can track click analytics, since 301s get cached by the browser and bypass your server on subsequent visits. At my previous company's hackathon, I built a simplified version of this with Flask + Redis that handled 500 requests per second on a single t2.micro EC2 instance — the bottleneck was the Python GIL, not Redis or PostgreSQL.",
+      "human_scores": {
+        "correctness": 5,
+        "depth": 5,
+        "examples": 4,
+        "clarity": 5
+      },
+      "human_notes": "Covers encoding strategy, storage, caching, sharding, 301 vs 302 trade-off for analytics, and a real hackathon benchmark. Structured like a real system design answer. Could mention rate limiting or expiry."
+    },
+    {
+      "id": "tech_excellent_05",
+      "quality": "excellent",
+      "rubric_type": "technical_concept",
+      "level": "junior",
+      "topic": "python",
+      "question": "What are generators in Python and when would you use them?",
+      "answer": "Generators are functions that use yield instead of return, producing values lazily one at a time rather than building the entire collection in memory. When you call a generator function, it returns a generator object without executing the body. Each call to next() runs the function until the next yield, suspends its state, and returns the yielded value. This makes them memory-efficient for large datasets — iterating over a generator that reads a 10GB file line by line uses constant memory, whereas reading the whole file into a list would need 10GB of RAM. Under the hood, the generator maintains its local variables and instruction pointer on the heap between yields, which is why it can resume exactly where it left off. You can also use generator expressions like (x**2 for x in range(10**8)) which is the lazy equivalent of a list comprehension. I used generators extensively in an ETL pipeline at my internship — we processed 50 million database rows by chaining generators for extraction, transformation, and loading. Each stage yielded one record at a time, so peak memory stayed under 200MB instead of the 15GB it would have needed to hold everything in a list. The trade-off is generators are single-pass — you can't index into them or iterate twice without recreating them.",
+      "human_scores": {
+        "correctness": 5,
+        "depth": 5,
+        "examples": 5,
+        "clarity": 5
+      },
+      "human_notes": "Perfect: explains yield mechanics, heap-based state preservation, generator expressions, single-pass trade-off, and a real ETL pipeline with concrete memory numbers. Textbook + practical."
+    },
+    {
+      "id": "behav_poor_01",
+      "quality": "poor",
+      "rubric_type": "behavioral",
+      "level": "fresher",
+      "topic": "leadership",
+      "question": "Tell me about a time you led a team or took initiative on a project.",
+      "answer": "In my final year project we had a team of four people and we built a web application. I was the team leader. We divided the work and completed the project on time. Everyone did their part and it went well. Our professor gave us a good grade.",
+      "human_scores": {
+        "structure": 2,
+        "ownership": 1,
+        "specificity": 1
+      },
+      "human_notes": "No arc, no personal decisions, entirely 'we' language. Zero specifics — no tech stack, no challenges overcome, no concrete contribution. Could be anyone's story."
+    },
+    {
+      "id": "behav_poor_02",
+      "quality": "poor",
+      "rubric_type": "behavioral",
+      "level": "fresher",
+      "topic": "conflict",
+      "question": "Describe a situation where you disagreed with a teammate. How did you handle it?",
+      "answer": "I don't really have conflicts with teammates. I believe in teamwork and cooperation. If someone has a different opinion I usually try to understand their point of view. Communication is very important in a team. I think the key is to stay professional.",
+      "human_scores": {
+        "structure": 1,
+        "ownership": 1,
+        "specificity": 1
+      },
+      "human_notes": "No actual story — entirely generic platitudes about teamwork. Avoids the question completely. No structure, no personal action, no details of any kind."
+    },
+    {
+      "id": "behav_poor_03",
+      "quality": "poor",
+      "rubric_type": "behavioral",
+      "level": "fresher",
+      "topic": "failure",
+      "question": "Tell me about a time you failed at something. What did you learn?",
+      "answer": "In my second year I failed an exam because I didn't study enough. After that I started studying harder and my grades improved. I learned that hard work is important and you should always be prepared. That failure taught me a lot about discipline.",
+      "human_scores": {
+        "structure": 2,
+        "ownership": 2,
+        "specificity": 1
+      },
+      "human_notes": "Has a basic arc (failed → studied harder) but the lesson is a cliche. No technical context, no specifics about what changed, and 'hard work is important' isn't a meaningful insight."
+    },
+    {
+      "id": "behav_mediocre_01",
+      "quality": "mediocre",
+      "rubric_type": "behavioral",
+      "level": "fresher",
+      "topic": "teamwork",
+      "question": "Describe a time you worked effectively in a team to deliver a project.",
+      "answer": "During our final semester, our team of four built an e-commerce website. I was responsible for the backend — building the APIs and database. We used to have daily standups on WhatsApp to sync up. At one point the frontend guy was behind schedule so I helped him with some React components. We delivered the project two days before the deadline and got an A grade. I think good communication was the key.",
+      "human_scores": {
+        "structure": 3,
+        "ownership": 2,
+        "specificity": 2
+      },
+      "human_notes": "Has a rough chronological arc and mentions helping a teammate, but doesn't describe specific decisions or trade-offs. 'Built APIs and database' and 'helped with React' are vague."
+    },
+    {
+      "id": "behav_mediocre_02",
+      "quality": "mediocre",
+      "rubric_type": "behavioral",
+      "level": "fresher",
+      "topic": "leadership",
+      "question": "Tell me about a time you took ownership of something beyond your assigned tasks.",
+      "answer": "During my internship, I noticed that the team's deployment process was manual — someone had to SSH into the server and run commands. I suggested we automate it with a CI/CD pipeline. My manager agreed and I set up a basic GitHub Actions workflow that ran tests and deployed to the staging server. It wasn't perfect but it saved the team about 30 minutes per deployment. I learned that taking initiative is appreciated in companies.",
+      "human_scores": {
+        "structure": 3,
+        "ownership": 3,
+        "specificity": 2
+      },
+      "human_notes": "Good initiative story with a clear arc and personal ownership. But the specifics are thin — which commands, what tests, how many deployments per week? The '30 minutes' is a good detail but stands alone."
+    },
+    {
+      "id": "behav_mediocre_03",
+      "quality": "mediocre",
+      "rubric_type": "behavioral",
+      "level": "junior",
+      "topic": "failure",
+      "question": "Tell me about a technical decision you made that turned out to be wrong.",
+      "answer": "In a project I chose MongoDB because I thought NoSQL would be faster. But our data was actually very relational — users, orders, products — and we kept needing joins. We had to write a lot of application-level join logic which made the code complex and slow. Eventually we migrated to PostgreSQL which simplified everything. I learned that you should choose the database based on your data model, not just on what's trendy. It cost us about two weeks of refactoring.",
+      "human_scores": {
+        "structure": 3,
+        "ownership": 3,
+        "specificity": 3
+      },
+      "human_notes": "Real mistake with a concrete lesson and timeline. Takes ownership of the bad decision. Could be stronger with specific query examples, data volumes, or what the migration involved."
+    },
+    {
+      "id": "behav_good_01",
+      "quality": "good",
+      "rubric_type": "behavioral",
+      "level": "junior",
+      "topic": "conflict",
+      "question": "Describe a situation where you disagreed with a teammate about a technical approach.",
+      "answer": "During a fintech project, my colleague wanted to use microservices from day one for our payment processing system. I disagreed because we only had three developers and the operational overhead of managing multiple services, Kubernetes, and inter-service communication would slow us down. I proposed starting with a modular monolith where payment, user, and notification modules had clean interfaces that we could extract into services later. I set up a 30-minute call, shared a one-page comparison of both approaches with estimated timelines, and we agreed to go monolith-first. Six months later, when the team grew to eight, we split out the payment module into its own service in just four days because the interfaces were already clean. My colleague actually thanked me because the initial velocity helped us hit our launch deadline.",
+      "human_scores": {
+        "structure": 4,
+        "ownership": 4,
+        "specificity": 4
+      },
+      "human_notes": "Clean arc: disagreement → evidence-based proposal → resolution → vindication. Strong personal decisions, concrete numbers (3 devs, 30 mins, 4 days extraction, 8-person team). Mature handling."
+    },
+    {
+      "id": "behav_good_02",
+      "quality": "good",
+      "rubric_type": "behavioral",
+      "level": "junior",
+      "topic": "teamwork",
+      "question": "Tell me about the most impactful contribution you made to a team project.",
+      "answer": "At my internship at a logistics startup, the team was spending two hours every morning manually reconciling delivery data between our system and the partner's Excel reports. I noticed the pattern and volunteered to automate it. I built a Python script using pandas that pulled data from our PostgreSQL database, parsed the partner's Excel files from a shared Dropbox folder, and flagged mismatches. The tricky part was handling inconsistent date formats and partial name matches — I used fuzzy matching with a threshold of 85% similarity. I tested it against three weeks of historical data to validate accuracy before showing it to my manager. It brought the reconciliation from two hours down to ten minutes of reviewing flagged exceptions. My manager presented it to the CTO and it became a standard part of the ops workflow. The experience taught me that sometimes the highest-impact work isn't on the product roadmap — it's the unglamorous process improvement that nobody asked for.",
+      "human_scores": {
+        "structure": 4,
+        "ownership": 4,
+        "specificity": 5
+      },
+      "human_notes": "Rich detail: specific tools (pandas, Dropbox, PostgreSQL), fuzzy matching threshold, validation approach, concrete time savings (2hrs → 10min). Strong first-person ownership. Genuine takeaway."
+    },
+    {
+      "id": "behav_excellent_01",
+      "quality": "excellent",
+      "rubric_type": "behavioral",
+      "level": "junior",
+      "topic": "failure",
+      "question": "Tell me about a time you failed at something significant. What did you learn?",
+      "answer": "During my first month at a startup, I was tasked with migrating our user authentication from session-based to JWT. I was eager to prove myself, so I pushed the changes to production on a Friday evening after testing only the happy path. By Saturday morning, we had 200+ support tickets — users were getting logged out randomly. The root cause was that I hadn't handled token refresh correctly: when the access token expired, the frontend was redirecting to login instead of silently refreshing using the refresh token. Worse, I'd removed the session cleanup code, so users who were mid-session when we deployed lost their carts. I spent all of Saturday rolling back and writing a data recovery script to restore the carts from our event log. What I learned was threefold: never deploy auth changes on a Friday, always test the token expiry flow end-to-end with realistic timings, and have a rollback plan before you deploy. After that incident, I created a deployment checklist for our team that included rollback steps and a mandatory 24-hour monitoring window. My manager later told me the checklist was more valuable than the JWT migration itself, because three other team members adopted it and it caught two issues before they reached users.",
+      "human_scores": {
+        "structure": 5,
+        "ownership": 5,
+        "specificity": 5
+      },
+      "human_notes": "Textbook behavioral answer: vivid setup, owns the mistake fully (Friday deploy, happy-path-only testing), concrete impact (200+ tickets, cart loss), detailed fix, and three specific lessons. The checklist outcome shows growth. The interviewer can verify every detail."
+    },
+    {
+      "id": "behav_excellent_02",
+      "quality": "excellent",
+      "rubric_type": "behavioral",
+      "level": "junior",
+      "topic": "leadership",
+      "question": "Tell me about a time you influenced a decision without having formal authority.",
+      "answer": "At my previous company, our API response times had crept up to 800ms average over six months, but no one had prioritised it because there was no user-facing error — just slowness. I suspected it was the N+1 query problem in our order listing endpoint. I spent one evening profiling with Django Debug Toolbar and found that listing 20 orders was making 62 database queries instead of 3. I wrote a one-page doc with before/after query counts, the specific ORM calls causing it, and a fix using select_related and prefetch_related. I estimated the fix would take two hours. I shared it in our team Slack channel and tagged the tech lead. He was skeptical at first — he thought the slowness was Redis-related. So I set up a quick demo: I screen-recorded the Django Debug Toolbar showing the 62 queries, applied the fix on a branch, and showed it dropping to 3 queries with response time going from 800ms to 120ms. The tech lead approved it in the next sprint. That fix improved our Lighthouse performance score from 64 to 89 and reduced our AWS RDS bill by about 15% because CPU utilization dropped. The experience taught me that data and demos convince people faster than arguments, and that performance work is easier to sell when you frame it in business metrics like cost savings.",
+      "human_scores": {
+        "structure": 5,
+        "ownership": 5,
+        "specificity": 5
+      },
+      "human_notes": "Perfect arc: identified ignored problem, diagnosed root cause, built evidence, overcame skepticism with a demo, delivered measurable impact. Specific numbers throughout (62→3 queries, 800→120ms, Lighthouse 64→89, 15% RDS savings). Clear personal initiative without authority."
+    }
+  ]
+}
