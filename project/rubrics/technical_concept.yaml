@@ -29,11 +29,11 @@ criteria:
   examples:
     description: "Does the candidate illustrate with a concrete example?"
     scores:
-      1: "No example, analogy, or scenario given."
-      2: "Mentions a vague or generic scenario ('like in a project') without specifics."
-      3: "Gives one concrete example that is relevant but not deeply explained."
-      4: "Gives a well-chosen example with enough detail to prove they've used or built it."
-      5: "Multiple examples or a mini walkthrough that makes the concept click for the listener."
+      1: "No example, analogy, or scenario given. Even a vague 'like in my project' counts as a 2, not a 1."
+      2: "Mentions a vague or generic scenario ('like in a project') without specifics. No concrete names, numbers, or tools."
+      3: "Gives one concrete example that is relevant but not deeply explained. Names a real use case but doesn't walk through it."
+      4: "Gives a well-chosen example with enough detail to prove they've used or built it. Includes specifics like 'we used Redis for caching because...'."
+      5: "Multiple examples or a mini walkthrough that makes the concept click for the listener. Compares approaches or shows before/after."
 
   clarity:
     description: "Is the explanation structured and easy to follow?"

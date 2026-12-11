@@ -24,11 +24,11 @@ criteria:
   ownership:
     description: "Does the candidate show personal agency and accountability?"
     scores:
-      1: "Entirely passive voice or 'we did X'; impossible to tell what the candidate personally did."
-      2: "Mentions being part of the work but credits the team for every decision and outcome."
-      3: "Claims a clear role ('I was responsible for…') but doesn't describe personal decisions or trade-offs."
-      4: "Describes specific decisions they made, why, and what they would do differently; takes credit and blame."
-      5: "Strong first-person agency throughout; owns mistakes openly; shows growth from the experience."
+      1: "Entirely passive voice or 'we did X'; impossible to tell what the candidate personally did. Score 1 even if the story is otherwise good."
+      2: "Mentions being part of the work but credits the team for every decision and outcome. Uses 'we' more than 'I'."
+      3: "Claims a clear role ('I was responsible for…') but doesn't describe personal decisions or trade-offs. The 'I' is there but shallow."
+      4: "Describes specific decisions they made, why, and what they would do differently; takes credit and blame. Uses concrete 'I decided to… because…'."
+      5: "Strong first-person agency throughout; owns mistakes openly; shows growth from the experience. Would impress a hiring manager."
 
   specificity:
     description: "Does the candidate use concrete details rather than vague generalities?"
