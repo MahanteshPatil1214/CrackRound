@@ -20,11 +20,11 @@ criteria:
   depth:
     description: "Does the answer go beyond surface-level recall?"
     scores:
-      1: "One-liner or buzzword only; no explanation of why or how."
-      2: "States the what but not the why; reads like a memorised definition."
-      3: "Explains the why at a basic level; touches on one layer beneath the surface."
-      4: "Explores trade-offs, failure modes, or internals; shows genuine understanding."
-      5: "Connects the concept to broader system behaviour, alternatives, or real-world constraints."
+      1: "One-liner or buzzword only; no explanation of why or how. Naming the concept without explaining it is a 1."
+      2: "States the what but not the why; reads like a memorised definition. Can regurgitate a Wikipedia intro but nothing more."
+      3: "Explains the why at a basic level; touches on one layer beneath the surface. Knows 'it's faster' but not how or when."
+      4: "Explores trade-offs, failure modes, or internals; shows genuine understanding. Can answer 'what could go wrong?'."
+      5: "Connects the concept to broader system behaviour, alternatives, or real-world constraints. Rare — most answers should not get this."
 
   examples:
     description: "Does the candidate illustrate with a concrete example?"
@@ -38,8 +38,8 @@ criteria:
   clarity:
     description: "Is the explanation structured and easy to follow?"
     scores:
-      1: "Rambling, disorganised, or so terse it communicates nothing."
-      2: "Has relevant content buried in poor structure; hard to follow."
-      3: "Understandable on one read; logical order but could be tighter."
-      4: "Well-structured with a clear opening statement, body, and conclusion; easy to follow."
-      5: "Crisp, confident delivery; could teach the concept to someone unfamiliar."
+      1: "Rambling, disorganised, or so terse it communicates nothing. A 2-3 sentence answer that jumps between unrelated points is a 1."
+      2: "Has relevant content buried in poor structure; hard to follow. The listener would need to re-read or ask clarifying questions."
+      3: "Understandable on one read; logical order but could be tighter. This is the bar for 'acceptable' — do not give 3 to an answer that is hard to follow."
+      4: "Well-structured with a clear opening statement, body, and conclusion; easy to follow. The listener learns something without effort."
+      5: "Crisp, confident delivery; could teach the concept to someone unfamiliar. Only for answers that feel rehearsed in a good way."
