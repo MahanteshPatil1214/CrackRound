@@ -22,6 +22,7 @@ import argparse
 import json
 import math
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -48,8 +49,18 @@ def load_calibration_dataset(path: Path) -> list[dict]:
 def run_evaluator_on_dataset(
     answers: list[dict],
     evaluator: RealEvaluator,
+    delay: float = 8.0,
+    max_retries: int = 5,
 ) -> list[dict]:
     """Run the AI evaluator on each calibration answer.
+
+    Parameters
+    ----------
+    delay : float
+        Seconds to wait between evaluations (Groq free tier needs ~8s).
+    max_retries : int
+        Extra retries on top of the evaluator's built-in retries.
+        Each outer retry waits ``delay * 2^attempt`` seconds.
 
     Returns a list of dicts with AI scores alongside human scores.
     """
@@ -64,14 +75,26 @@ def run_evaluator_on_dataset(
             level=item.get("level", "fresher"),
         )
 
-        try:
-            output: EvaluatorOutput = evaluator.evaluate(inp)
-            ai_scores = dict(output.scores)
-            error_msg = None
-        except Exception as exc:
-            ai_scores = {}
-            error_msg = str(exc)
-            print(f"ERROR: {error_msg}")
+        ai_scores: dict = {}
+        error_msg: str | None = None
+        for attempt in range(max_retries):
+            try:
+                output: EvaluatorOutput = evaluator.evaluate(inp)
+                ai_scores = dict(output.scores)
+                error_msg = None
+                break
+            except Exception as exc:
+                error_msg = str(exc)
+                if "429" in error_msg or "Too Many Requests" in error_msg:
+                    wait = delay * (2 ** attempt)
+                    print(f"\n    Rate limited, waiting {wait:.0f}s (retry {attempt + 1}/{max_retries})...", end=" ", flush=True)
+                    time.sleep(wait)
+                else:
+                    print(f"ERROR: {error_msg}")
+                    break
+        else:
+            if error_msg:
+                print(f"FAILED after {max_retries} retries: {error_msg}")
 
         human_scores = item["human_scores"]
 
@@ -104,6 +127,10 @@ def run_evaluator_on_dataset(
             print("no scores returned")
 
         results.append(result)
+
+        # Throttle to avoid rate limits (skip delay after the last item).
+        if i < len(answers):
+            time.sleep(delay)
 
     return results
 
@@ -345,6 +372,10 @@ def main(argv: list[str] | None = None) -> None:
         "--compare", type=Path, default=None,
         help="Path to a previous results JSON to compare against",
     )
+    parser.add_argument(
+        "--delay", type=float, default=8.0,
+        help="Seconds between API calls (Groq free tier needs ~8s, default: 8)",
+    )
     args = parser.parse_args(argv)
 
     if args.compare:
@@ -354,6 +385,7 @@ def main(argv: list[str] | None = None) -> None:
     print(f"Loading calibration dataset: {args.dataset}")
     answers = load_calibration_dataset(args.dataset)
     print(f"Loaded {len(answers)} calibration answers")
+    print(f"Delay between calls: {args.delay}s (use --delay to adjust)")
 
     print("\nInitialising evaluator...")
     llm = get_llm_client()
@@ -363,7 +395,7 @@ def main(argv: list[str] | None = None) -> None:
     evaluator = RealEvaluator(llm=llm, memory=memory, session_id="calibration")
 
     print("\nRunning AI evaluator on all answers...")
-    results = run_evaluator_on_dataset(answers, evaluator)
+    results = run_evaluator_on_dataset(answers, evaluator, delay=args.delay)
 
     print("\nComputing metrics...")
     metrics = compute_metrics(results)
