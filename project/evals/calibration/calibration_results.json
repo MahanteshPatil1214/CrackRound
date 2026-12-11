@@ -1,0 +1,652 @@
+{
+  "label": "baseline",
+  "metrics": {
+    "total_evaluated": 10,
+    "total_errors": 20,
+    "overall_mae": 0.703,
+    "overall_bias": 0.432,
+    "bias_direction": "AI too generous",
+    "criterion_mae": {
+      "clarity": 1.0,
+      "correctness": 0.571,
+      "depth": 0.857,
+      "examples": 0.571,
+      "ownership": 0.667,
+      "specificity": 0.667,
+      "structure": 0.333
+    },
+    "criterion_bias": {
+      "clarity": 0.714,
+      "correctness": 0.286,
+      "depth": 0.571,
+      "examples": 0.0,
+      "ownership": 0.667,
+      "specificity": 0.667,
+      "structure": 0.333
+    },
+    "criterion_correlation": {
+      "clarity": 0.828,
+      "correctness": 0.764,
+      "depth": 0.872,
+      "examples": 0.716,
+      "ownership": 0.982,
+      "specificity": 0.846,
+      "structure": 0.945
+    },
+    "quality_breakdown": {
+      "poor": {
+        "count": 4,
+        "avg_diff": 0.77,
+        "mae": 0.77
+      },
+      "mediocre": {
+        "count": 3,
+        "avg_diff": 0.693,
+        "mae": 0.693
+      },
+      "good": {
+        "count": 2,
+        "avg_diff": 0.0,
+        "mae": 0.0
+      },
+      "excellent": {
+        "count": 1,
+        "avg_diff": -0.75,
+        "mae": 0.75
+      }
+    },
+    "biggest_gaps": [
+      {
+        "id": "behav_mediocre_01",
+        "quality": "mediocre",
+        "topic": "teamwork",
+        "avg_human": 2.33,
+        "avg_ai": 3.67,
+        "avg_diff": 1.33,
+        "direction": "AI too generous"
+      },
+      {
+        "id": "tech_poor_02",
+        "quality": "poor",
+        "topic": "databases_sql",
+        "avg_human": 1.5,
+        "avg_ai": 2.75,
+        "avg_diff": 1.25,
+        "direction": "AI too generous"
+      },
+      {
+        "id": "tech_poor_03",
+        "quality": "poor",
+        "topic": "python",
+        "avg_human": 1.25,
+        "avg_ai": 2.25,
+        "avg_diff": 1.0,
+        "direction": "AI too generous"
+      },
+      {
+        "id": "tech_mediocre_01",
+        "quality": "mediocre",
+        "topic": "data_structures",
+        "avg_human": 2.75,
+        "avg_ai": 3.5,
+        "avg_diff": 0.75,
+        "direction": "AI too generous"
+      },
+      {
+        "id": "tech_excellent_04",
+        "quality": "excellent",
+        "topic": "system_design",
+        "avg_human": 4.75,
+        "avg_ai": 4.0,
+        "avg_diff": -0.75,
+        "direction": "AI too harsh"
+      }
+    ]
+  },
+  "per_answer": [
+    {
+      "id": "tech_poor_01",
+      "quality": "poor",
+      "rubric_type": "technical_concept",
+      "topic": "data_structures",
+      "human_scores": {
+        "correctness": 2,
+        "depth": 1,
+        "examples": 1,
+        "clarity": 2
+      },
+      "ai_scores": {
+        "correctness": 2,
+        "depth": 2,
+        "examples": 1,
+        "clarity": 3
+      },
+      "error": null,
+      "diffs": {
+        "correctness": 0,
+        "depth": 1,
+        "examples": 0,
+        "clarity": 1
+      },
+      "avg_human": 1.5,
+      "avg_ai": 2.0,
+      "avg_diff": 0.5
+    },
+    {
+      "id": "tech_poor_02",
+      "quality": "poor",
+      "rubric_type": "technical_concept",
+      "topic": "databases_sql",
+      "human_scores": {
+        "correctness": 2,
+        "depth": 1,
+        "examples": 1,
+        "clarity": 2
+      },
+      "ai_scores": {
+        "correctness": 3,
+        "depth": 2,
+        "examples": 3,
+        "clarity": 3
+      },
+      "error": null,
+      "diffs": {
+        "correctness": 1,
+        "depth": 1,
+        "examples": 2,
+        "clarity": 1
+      },
+      "avg_human": 1.5,
+      "avg_ai": 2.75,
+      "avg_diff": 1.25
+    },
+    {
+      "id": "tech_poor_03",
+      "quality": "poor",
+      "rubric_type": "technical_concept",
+      "topic": "python",
+      "human_scores": {
+        "correctness": 2,
+        "depth": 1,
+        "examples": 1,
+        "clarity": 1
+      },
+      "ai_scores": {
+        "correctness": 3,
+        "depth": 2,
+        "examples": 1,
+        "clarity": 3
+      },
+      "error": null,
+      "diffs": {
+        "correctness": 1,
+        "depth": 1,
+        "examples": 0,
+        "clarity": 2
+      },
+      "avg_human": 1.25,
+      "avg_ai": 2.25,
+      "avg_diff": 1.0
+    },
+    {
+      "id": "tech_poor_04",
+      "quality": "poor",
+      "rubric_type": "technical_concept",
+      "topic": "networking",
+      "human_scores": {
+        "correctness": 1,
+        "depth": 1,
+        "examples": 1,
+        "clarity": 2
+      },
+      "ai_scores": {},
+      "error": "Evaluator failed after 2 attempts. Last error: 429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "id": "tech_poor_05",
+      "quality": "poor",
+      "rubric_type": "technical_concept",
+      "topic": "concurrency",
+      "human_scores": {
+        "correctness": 2,
+        "depth": 1,
+        "examples": 1,
+        "clarity": 2
+      },
+      "ai_scores": {},
+      "error": "Evaluator failed after 2 attempts. Last error: 429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "id": "tech_mediocre_01",
+      "quality": "mediocre",
+      "rubric_type": "technical_concept",
+      "topic": "data_structures",
+      "human_scores": {
+        "correctness": 3,
+        "depth": 2,
+        "examples": 3,
+        "clarity": 3
+      },
+      "ai_scores": {
+        "correctness": 4,
+        "depth": 3,
+        "examples": 3,
+        "clarity": 4
+      },
+      "error": null,
+      "diffs": {
+        "correctness": 1,
+        "depth": 1,
+        "examples": 0,
+        "clarity": 1
+      },
+      "avg_human": 2.75,
+      "avg_ai": 3.5,
+      "avg_diff": 0.75
+    },
+    {
+      "id": "tech_mediocre_02",
+      "quality": "mediocre",
+      "rubric_type": "technical_concept",
+      "topic": "databases_sql",
+      "human_scores": {
+        "correctness": 3,
+        "depth": 2,
+        "examples": 2,
+        "clarity": 3
+      },
+      "ai_scores": {},
+      "error": "Evaluator failed after 2 attempts. Last error: 429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "id": "tech_mediocre_03",
+      "quality": "mediocre",
+      "rubric_type": "technical_concept",
+      "topic": "python",
+      "human_scores": {
+        "correctness": 3,
+        "depth": 2,
+        "examples": 3,
+        "clarity": 3
+      },
+      "ai_scores": {},
+      "error": "Evaluator failed after 2 attempts. Last error: 429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "id": "tech_mediocre_04",
+      "quality": "mediocre",
+      "rubric_type": "technical_concept",
+      "topic": "api_design",
+      "human_scores": {
+        "correctness": 3,
+        "depth": 2,
+        "examples": 2,
+        "clarity": 3
+      },
+      "ai_scores": {
+        "correctness": 3,
+        "depth": 2,
+        "examples": 1,
+        "clarity": 4
+      },
+      "error": null,
+      "diffs": {
+        "correctness": 0,
+        "depth": 0,
+        "examples": -1,
+        "clarity": 1
+      },
+      "avg_human": 2.5,
+      "avg_ai": 2.5,
+      "avg_diff": 0.0
+    },
+    {
+      "id": "tech_mediocre_05",
+      "quality": "mediocre",
+      "rubric_type": "technical_concept",
+      "topic": "system_design",
+      "human_scores": {
+        "correctness": 3,
+        "depth": 2,
+        "examples": 2,
+        "clarity": 3
+      },
+      "ai_scores": {},
+      "error": "Evaluator failed after 2 attempts. Last error: 429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "id": "tech_good_01",
+      "quality": "good",
+      "rubric_type": "technical_concept",
+      "topic": "data_structures",
+      "human_scores": {
+        "correctness": 4,
+        "depth": 4,
+        "examples": 3,
+        "clarity": 4
+      },
+      "ai_scores": {},
+      "error": "Evaluator failed after 2 attempts. Last error: 429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "id": "tech_good_02",
+      "quality": "good",
+      "rubric_type": "technical_concept",
+      "topic": "databases_sql",
+      "human_scores": {
+        "correctness": 4,
+        "depth": 3,
+        "examples": 4,
+        "clarity": 4
+      },
+      "ai_scores": {
+        "correctness": 4,
+        "depth": 4,
+        "examples": 3,
+        "clarity": 4
+      },
+      "error": null,
+      "diffs": {
+        "correctness": 0,
+        "depth": 1,
+        "examples": -1,
+        "clarity": 0
+      },
+      "avg_human": 3.75,
+      "avg_ai": 3.75,
+      "avg_diff": 0.0
+    },
+    {
+      "id": "tech_good_03",
+      "quality": "good",
+      "rubric_type": "technical_concept",
+      "topic": "python",
+      "human_scores": {
+        "correctness": 4,
+        "depth": 4,
+        "examples": 3,
+        "clarity": 4
+      },
+      "ai_scores": {},
+      "error": "Evaluator failed after 2 attempts. Last error: 429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "id": "tech_good_04",
+      "quality": "good",
+      "rubric_type": "technical_concept",
+      "topic": "networking",
+      "human_scores": {
+        "correctness": 4,
+        "depth": 3,
+        "examples": 4,
+        "clarity": 4
+      },
+      "ai_scores": {},
+      "error": "Evaluator failed after 2 attempts. Last error: 429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "id": "tech_good_05",
+      "quality": "good",
+      "rubric_type": "technical_concept",
+      "topic": "api_design",
+      "human_scores": {
+        "correctness": 4,
+        "depth": 3,
+        "examples": 4,
+        "clarity": 4
+      },
+      "ai_scores": {},
+      "error": "Evaluator failed after 2 attempts. Last error: 429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "id": "tech_excellent_01",
+      "quality": "excellent",
+      "rubric_type": "technical_concept",
+      "topic": "data_structures",
+      "human_scores": {
+        "correctness": 5,
+        "depth": 5,
+        "examples": 4,
+        "clarity": 5
+      },
+      "ai_scores": {},
+      "error": "Evaluator failed after 2 attempts. Last error: 429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "id": "tech_excellent_02",
+      "quality": "excellent",
+      "rubric_type": "technical_concept",
+      "topic": "databases_sql",
+      "human_scores": {
+        "correctness": 5,
+        "depth": 5,
+        "examples": 5,
+        "clarity": 5
+      },
+      "ai_scores": {},
+      "error": "Evaluator failed after 2 attempts. Last error: 429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "id": "tech_excellent_03",
+      "quality": "excellent",
+      "rubric_type": "technical_concept",
+      "topic": "concurrency",
+      "human_scores": {
+        "correctness": 5,
+        "depth": 5,
+        "examples": 5,
+        "clarity": 4
+      },
+      "ai_scores": {},
+      "error": "Evaluator failed after 2 attempts. Last error: 429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "id": "tech_excellent_04",
+      "quality": "excellent",
+      "rubric_type": "technical_concept",
+      "topic": "system_design",
+      "human_scores": {
+        "correctness": 5,
+        "depth": 5,
+        "examples": 4,
+        "clarity": 5
+      },
+      "ai_scores": {
+        "correctness": 4,
+        "depth": 4,
+        "examples": 4,
+        "clarity": 4
+      },
+      "error": null,
+      "diffs": {
+        "correctness": -1,
+        "depth": -1,
+        "examples": 0,
+        "clarity": -1
+      },
+      "avg_human": 4.75,
+      "avg_ai": 4.0,
+      "avg_diff": -0.75
+    },
+    {
+      "id": "tech_excellent_05",
+      "quality": "excellent",
+      "rubric_type": "technical_concept",
+      "topic": "python",
+      "human_scores": {
+        "correctness": 5,
+        "depth": 5,
+        "examples": 5,
+        "clarity": 5
+      },
+      "ai_scores": {},
+      "error": "Evaluator failed after 2 attempts. Last error: 429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "id": "behav_poor_01",
+      "quality": "poor",
+      "rubric_type": "behavioral",
+      "topic": "leadership",
+      "human_scores": {
+        "structure": 2,
+        "ownership": 1,
+        "specificity": 1
+      },
+      "ai_scores": {},
+      "error": "Evaluator failed after 2 attempts. Last error: 429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "id": "behav_poor_02",
+      "quality": "poor",
+      "rubric_type": "behavioral",
+      "topic": "conflict",
+      "human_scores": {
+        "structure": 1,
+        "ownership": 1,
+        "specificity": 1
+      },
+      "ai_scores": {
+        "structure": 1,
+        "ownership": 2,
+        "specificity": 1
+      },
+      "error": null,
+      "diffs": {
+        "structure": 0,
+        "ownership": 1,
+        "specificity": 0
+      },
+      "avg_human": 1.0,
+      "avg_ai": 1.33,
+      "avg_diff": 0.33
+    },
+    {
+      "id": "behav_poor_03",
+      "quality": "poor",
+      "rubric_type": "behavioral",
+      "topic": "failure",
+      "human_scores": {
+        "structure": 2,
+        "ownership": 2,
+        "specificity": 1
+      },
+      "ai_scores": {},
+      "error": "Evaluator failed after 2 attempts. Last error: 429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "id": "behav_mediocre_01",
+      "quality": "mediocre",
+      "rubric_type": "behavioral",
+      "topic": "teamwork",
+      "human_scores": {
+        "structure": 3,
+        "ownership": 2,
+        "specificity": 2
+      },
+      "ai_scores": {
+        "structure": 4,
+        "ownership": 3,
+        "specificity": 4
+      },
+      "error": null,
+      "diffs": {
+        "structure": 1,
+        "ownership": 1,
+        "specificity": 2
+      },
+      "avg_human": 2.33,
+      "avg_ai": 3.67,
+      "avg_diff": 1.33
+    },
+    {
+      "id": "behav_mediocre_02",
+      "quality": "mediocre",
+      "rubric_type": "behavioral",
+      "topic": "leadership",
+      "human_scores": {
+        "structure": 3,
+        "ownership": 3,
+        "specificity": 2
+      },
+      "ai_scores": {},
+      "error": "Evaluator failed after 2 attempts. Last error: 429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "id": "behav_mediocre_03",
+      "quality": "mediocre",
+      "rubric_type": "behavioral",
+      "topic": "failure",
+      "human_scores": {
+        "structure": 3,
+        "ownership": 3,
+        "specificity": 3
+      },
+      "ai_scores": {},
+      "error": "Evaluator failed after 2 attempts. Last error: 429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "id": "behav_good_01",
+      "quality": "good",
+      "rubric_type": "behavioral",
+      "topic": "conflict",
+      "human_scores": {
+        "structure": 4,
+        "ownership": 4,
+        "specificity": 4
+      },
+      "ai_scores": {},
+      "error": "Evaluator failed after 2 attempts. Last error: 429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "id": "behav_good_02",
+      "quality": "good",
+      "rubric_type": "behavioral",
+      "topic": "teamwork",
+      "human_scores": {
+        "structure": 4,
+        "ownership": 4,
+        "specificity": 5
+      },
+      "ai_scores": {
+        "structure": 4,
+        "ownership": 4,
+        "specificity": 5
+      },
+      "error": null,
+      "diffs": {
+        "structure": 0,
+        "ownership": 0,
+        "specificity": 0
+      },
+      "avg_human": 4.33,
+      "avg_ai": 4.33,
+      "avg_diff": 0.0
+    },
+    {
+      "id": "behav_excellent_01",
+      "quality": "excellent",
+      "rubric_type": "behavioral",
+      "topic": "failure",
+      "human_scores": {
+        "structure": 5,
+        "ownership": 5,
+        "specificity": 5
+      },
+      "ai_scores": {},
+      "error": "Evaluator failed after 2 attempts. Last error: 429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    },
+    {
+      "id": "behav_excellent_02",
+      "quality": "excellent",
+      "rubric_type": "behavioral",
+      "topic": "leadership",
+      "human_scores": {
+        "structure": 5,
+        "ownership": 5,
+        "specificity": 5
+      },
+      "ai_scores": {},
+      "error": "Evaluator failed after 2 attempts. Last error: 429 Client Error: Too Many Requests for url: https://api.groq.com/openai/v1/chat/completions"
+    }
+  ]
+}
