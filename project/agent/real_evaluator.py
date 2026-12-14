@@ -91,13 +91,40 @@ def _validate_criteria(output: EvaluatorOutput, expected_criteria: list[str]) ->
         raise ValueError(f"Criteria mismatch: {', '.join(parts)}")
 
 
-def _validate_evidence_quotes(output: EvaluatorOutput, answer: str) -> None:
-    """Raise ValueError if any evidence quote is not an exact substring of the answer.
+def _normalize_quotes(text: str) -> str:
+    """Normalise Unicode hyphens and smart quotes for substring comparison.
 
-    LLMs sometimes lowercase the first letter or paraphrase slightly.
-    We enforce exact substring matching so feedback is traceable.
+    LLMs often convert non-breaking hyphens (U+2011), en dashes (U+2013),
+    em dashes (U+2014), smart quotes, etc. into their ASCII equivalents
+    when quoting from the answer, causing exact substring matches to fail.
     """
-    bad_quotes = [q for q in output.evidence_quotes if q not in answer]
+    return (
+        text
+        .replace("‑", "-")  # non-breaking hyphen
+        .replace("–", "-")  # en dash
+        .replace("—", "-")  # em dash
+        .replace("‐", "-")  # hyphen
+        .replace("‒", "-")  # figure dash
+        .replace("―", "-")  # horizontal bar
+        .replace("­", "")   # soft hyphen (drop)
+        .replace("‘", "'")  # left single quote
+        .replace("’", "'")  # right single quote
+        .replace("“", '"')  # left double quote
+        .replace("”", '"')  # right double quote
+    )
+
+
+def _validate_evidence_quotes(output: EvaluatorOutput, answer: str) -> None:
+    """Raise ValueError if any evidence quote is not a substring of the answer.
+
+    Normalises Unicode hyphens and smart quotes before comparing, since
+    LLMs frequently swap these characters when quoting.
+    """
+    normalised_answer = _normalize_quotes(answer)
+    bad_quotes = [
+        q for q in output.evidence_quotes
+        if q not in answer and _normalize_quotes(q) not in normalised_answer
+    ]
     if bad_quotes:
         raise ValueError(
             f"Evidence quotes are not exact substrings of the answer: {bad_quotes}"
