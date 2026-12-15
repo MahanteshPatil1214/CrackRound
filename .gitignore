@@ -12,3 +12,6 @@ __pycache__/
 # SQLite database (Dev B memory layer) - sample data under data/ stays tracked
 project/data/*.db
 project/data/*.db-*
+
+# Session transcripts (Day 6 quality review)
+logs/

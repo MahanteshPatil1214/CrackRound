@@ -43,6 +43,7 @@ from agent.session_memory import (
     save_session_answers,
     session_weak_topics,
 )
+from agent.transcript import save_transcript
 from llm.client import get_llm_client
 
 USER_ID = "test_user"  # Day 1: single test user until login exists (Phase 2)
@@ -237,6 +238,7 @@ def run_interview(inputs: dict, verbose: bool = False) -> dict:
     if verbose:
         _print_plan(result)
     question_number = 1
+    messages: list[dict] = []  # every interviewer line the candidate saw
     while "__interrupt__" in result:
         payload = result["__interrupt__"][0].value
         hint_text = payload.get("hint", "")
@@ -245,9 +247,20 @@ def run_interview(inputs: dict, verbose: bool = False) -> dict:
             print(f"\nHint (question {question_number}):")
             print(hint_text)
             print("Try that question again:")
+            messages.append(
+                {"kind": "hint", "question": question_number, "text": hint_text}
+            )
         else:
             print(f"\n--- Question {question_number} ---")
             print(payload["question"])
+            messages.append(
+                {
+                    "kind": "question",
+                    "question": question_number,
+                    "topic": payload.get("topic", ""),
+                    "text": payload["question"],
+                }
+            )
         answer = read_answer()
         if answer is None:
             print("Ending the interview early.")
@@ -256,6 +269,9 @@ def run_interview(inputs: dict, verbose: bool = False) -> dict:
         neutral = result.get("neutral_line", "")
         if neutral:
             print(neutral)
+            messages.append(
+                {"kind": "neutral", "question": question_number, "text": neutral}
+            )
         if verbose:
             _print_turn_detail(result)
         if not hint_text:
@@ -264,9 +280,12 @@ def run_interview(inputs: dict, verbose: bool = False) -> dict:
     saved = save_session_answers(memory, final)  # best-effort, never raises
     if hasattr(memory, "complete_session"):
         memory.complete_session(inputs["session_id"])
+    transcript_path = save_transcript(final, messages)  # best-effort, never raises
     weak = session_weak_topics(final, load_interview().weak_topic_threshold)
     if saved:
         print(f"\nSaved {saved} answers to memory for user {inputs['user_id']}.")
+    if transcript_path:
+        print(f"Transcript saved: {transcript_path}")
     print_summary(final, weak_topics=weak)
     print_token_usage()
     _print_session_cost(memory, inputs["session_id"])
