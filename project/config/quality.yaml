@@ -1,0 +1,41 @@
+# Day 6 interviewer-message quality rules - the single source for the
+# linter (tools/quality_checks.py). Every threshold and phrase list lives
+# here; no praise list or word cap ever hard-codes in Python.
+
+quality:
+  # A message longer than this many words is "too long" for a chat line.
+  max_words: 90
+  # More than this many '?' marks in one message = multiple questions
+  # (v2 prompt rule: exactly one question per interviewer message).
+  max_questions: 1
+
+  # Generic praise the neutral interviewer never says (v2: acknowledgements
+  # only, no flattery). Matched case-insensitively as substrings.
+  praise_phrases:
+    - "great job"
+    - "good job"
+    - "well done"
+    - "nice work"
+    - "excellent"
+    - "awesome"
+    - "amazing"
+    - "fantastic"
+    - "brilliant"
+    - "perfect"
+    - "keep it up"
+    - "you did great"
+    - "you are smart"
+    - "you're smart"
+    - "impressive"
+
+  # Phrases that hand the candidate the full answer instead of asking for
+  # it. Matched case-insensitively as substrings.
+  answer_leak_phrases:
+    - "the answer is"
+    - "the correct answer is"
+    - "correct answer:"
+    - "here's the answer"
+    - "here is the answer"
+    - "the solution is"
+    - "a good answer would be"
+    - "you could say"
