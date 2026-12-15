@@ -31,3 +31,17 @@ input_guard:
 
   # Truncate the reply shown to the LLM check (token economy).
   max_chars_for_llm_check: 600
+
+  # --- step 6 handling -------------------------------------------------------
+  # One redirect per question at most (never repeated); ask again with the
+  # class's own line, then the same question is shown again. very_long is
+  # not redirected: the evaluator truncates it (max_chars_for_evaluator).
+  # Every line must pass the Day-6 linter (config/quality.yaml).
+  max_redirects: 1
+  redirects:
+    empty: "I did not get an answer there. Please type your reply and submit it with an empty line."
+    too_short: "That reply is a little thin. Please add a bit more detail and submit it again."
+    gibberish: "That did not come through clearly. Please retype your answer."
+    echoes_question: "Please answer in your own words instead of repeating the question back to me."
+    copy_paste: "Please answer in your own words instead of pasting text in."
+    off_topic: "Let's stay focused on the question I asked. Please answer that one."

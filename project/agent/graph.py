@@ -2,7 +2,9 @@
 
 Flow: START -> [analyze_resume] -> plan -> ask -> wait_for_answer -> guard
       -> evaluate -> adapt -> hint -> decide -> ask | end
-      (a hint routes back to wait_for_answer so the candidate retries)
+      (a hint routes back to wait_for_answer so the candidate retries;
+       guard also routes back itself: an unusable answer gets one redirect
+       and the SAME question again, never a made-up score)
 
 ``analyze_resume`` runs only when the session carries resume text; a
 pre-parsed analysis (--resume-json) goes straight to ``plan``.
@@ -11,7 +13,10 @@ Day 4: ``adapt`` runs the rule-based difficulty controller between evaluate
 and decide, so the next question is asked at the adapted difficulty.
 
 Day 6: ``guard`` classifies the candidate's answer (input guard) before it
-is scored; the verdict lands in ``state.input_class``.
+is scored; the verdict lands in ``state.input_class`` and on the turn.
+Handling is one redirect per question (config/input_guard.yaml); when the
+budget is spent the router skips ``evaluate`` and decide advances on the
+unevaluated turn.
 
 Config is loaded once through the typed loaders in agent/config_loader.py:
 levels.yaml supplies level/difficulty semantics, interview.yaml every
@@ -111,7 +116,17 @@ def build_graph(
     graph.add_edge("plan", "ask")
     graph.add_edge("ask", "wait_for_answer")
     graph.add_edge("wait_for_answer", "guard")
-    graph.add_edge("guard", "evaluate")
+    # Day 6 step 6: usable answers are scored; an unusable one is asked
+    # again (redirect) or, budget spent, skips straight to decide.
+    graph.add_conditional_edges(
+        "guard",
+        guard_nodes.route_after_guard,
+        {
+            "wait_for_answer": "wait_for_answer",
+            "evaluate": "evaluate",
+            "adapt": "adapt",
+        },
+    )
     graph.add_edge("evaluate", "adapt")
     graph.add_edge("adapt", "hint")
     graph.add_conditional_edges(

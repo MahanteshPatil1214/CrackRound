@@ -14,7 +14,9 @@ from agent.state import InterviewState, Turn
 from fakes import FakeLLMClient, run_scripted
 
 LONG_ANSWER = " ".join(["answer"] * 50)      # mock average ~4.0 -> strong
-SHORT_ANSWER = "too short"                    # mock average 1.75 -> weak
+# Day 6: must clear the input guard's min_words to be scorable; 18 chars
+# keeps the mock jitter at the same average 1.75 as the old 2-word answer.
+SHORT_ANSWER = "hmm this is tricky"           # mock average 1.75 -> weak
 CLEAN_ANSWER = " ".join(["example"] * 15) + " x"  # mock average 3.0 -> safe
 UNKNOWN_ANSWER = "I don't know"               # unknown pattern -> hint
 

@@ -41,9 +41,9 @@ the end of every interview.
 ## How it works
 
 ```
-START -> [analyze_resume] -> plan -> ask -> wait_for_answer -> evaluate -> decide -> ask
-                                                                     |              |
-                                                                     +-----------> end -> END
+START -> [analyze_resume] -> plan -> ask -> wait_for_answer -> guard -> evaluate -> decide -> ask
+                                           ^                   |                             |
+                                           +--- one redirect --+                             +--> end -> END
 ```
 
 - **analyze_resume** — runs only when the session carries resume text (or is
@@ -65,8 +65,15 @@ START -> [analyze_resume] -> plan -> ask -> wait_for_answer -> evaluate -> decid
   via `llm/client.py`. Follow-ups include the candidate's previous answer.
 - **wait_for_answer** — LangGraph `interrupt()`; the runner (or a test)
   resumes with `Command(resume=<answer>)`. The agent core never touches the UI.
+- **guard** (Day 6) — classifies the answer with the rules in
+  `config/input_guard.yaml` (empty, too short, gibberish, too long, echoes
+  the question, copy-paste, off-topic); only an inconclusive verdict costs
+  one small LLM check (`prompts/input_guard_v1.md`). An unusable answer
+  gets **one** redirect line and the same question again — never the same
+  redirect twice, and never an invented score: if the retry is unusable
+  too, the turn stays unevaluated and decide moves on.
 - **evaluate** — scores the turn through the configured `EvaluatorProtocol`
-  implementation (`EVALUATOR` env var).
+  implementation (`EVALUATOR` env var); long answers are truncated first.
 - **decide** — end after `max_main_questions`; follow-up while the plan item's
   `max_followups` allows it (config `follow_up.max_per_topic` as the default)
   and the score is weak or worth probing; otherwise next topic or end.

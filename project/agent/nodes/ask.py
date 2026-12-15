@@ -94,9 +94,12 @@ def make_ask_node(
             updates = _ask_followup(llm, levels, interview, state)
         else:
             updates = _ask_opening(llm, levels, interview, state)
-        # New question: the hint budget and any stale neutral line start over.
+        # New question: the hint budget, any stale neutral line and the
+        # input-guard redirect budget all start over.
         updates["hints_used"] = 0
         updates["neutral_line"] = ""
+        updates["redirects_used"] = 0
+        updates["pending_redirect"] = ""
         return updates
 
     return ask
@@ -353,11 +356,18 @@ def wait_for_answer(state: InterviewState) -> dict:
             # Day 4: a pending hint rides along so the runner can show it
             # before the candidate retries the same question.
             "hint": state.pending_hint,
+            # Day 6: an unusable answer rides along with its redirect line,
+            # so the runner can show it before the question is asked again.
+            "redirect": state.pending_redirect,
         }
     )
     text = str(answer)
     if text.strip().lower() == "end":
-        return {"end_requested": True, "pending_hint": ""}
+        return {
+            "end_requested": True,
+            "pending_hint": "",
+            "pending_redirect": "",
+        }
     turn = Turn(
         question=state.current_question,
         answer=text,
@@ -366,4 +376,8 @@ def wait_for_answer(state: InterviewState) -> dict:
         question_id=state.current_question_id,
         expected_points=state.current_expected_points,
     )
-    return {"history": [*state.history, turn], "pending_hint": ""}
+    return {
+        "history": [*state.history, turn],
+        "pending_hint": "",
+        "pending_redirect": "",
+    }

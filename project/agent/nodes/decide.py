@@ -76,6 +76,10 @@ def make_decide_node(
                 "decision_reason": "candidate typed 'end'",
             }
 
+        # Non-follow-up turns count toward the question budget. A redirected
+        # or hint-retried answer adds a turn for the same question and thus
+        # consumes one turn of it, which keeps the limit a hard bound on
+        # asked turns (the integration test pins mains == 5 turns).
         main_count = sum(1 for turn in state.history if not turn.is_follow_up)
         if main_count >= interview.max_main_questions:
             return {

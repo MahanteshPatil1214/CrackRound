@@ -41,6 +41,13 @@ COPY_PASTE = "copy_paste"
 OFF_TOPIC = "off_topic"
 NEEDS_CHECK = "needs_check"  # rules could not decide valid vs off_topic
 
+# Classes whose answer is unusable as scored: step 6 asks again (one
+# redirect per question) instead of sending them to the evaluator.
+# very_long is deliberately absent - the evaluator truncates it.
+HANDLED_CLASSES: frozenset[str] = frozenset(
+    {EMPTY, TOO_SHORT, GIBBERISH, ECHOES_QUESTION, COPY_PASTE, OFF_TOPIC}
+)
+
 _TOKEN_RE = re.compile(r"[a-z0-9']+")
 _VOWELS = set("aeiou")
 
@@ -59,11 +66,29 @@ class GuardConfig(BaseModel):
     content_word_min_len: int = Field(ge=2)
     max_chars_for_llm_check: int = Field(ge=100)
 
+    # Step 6: how often one question may be redirected (never repeated), and
+    # the line shown per unusable class before the question is asked again.
+    max_redirects: int = Field(ge=1)
+    redirects: dict[str, str]
+
     @model_validator(mode="after")
     def _bounds_ordered(self) -> "GuardConfig":
         """A reply must be able to sit between the short and long cutoffs."""
         if self.max_words <= self.min_words:
             raise ValueError("max_words must be above min_words")
+        missing = HANDLED_CLASSES - set(self.redirects)
+        if missing:
+            raise ValueError(
+                f"redirects missing a line for: {', '.join(sorted(missing))}"
+            )
+        extra = set(self.redirects) - HANDLED_CLASSES
+        if extra:
+            raise ValueError(
+                f"redirects has no handling for classes: {', '.join(sorted(extra))}"
+            )
+        empty = [k for k, v in self.redirects.items() if not str(v).strip()]
+        if empty:
+            raise ValueError(f"redirect lines must not be blank: {', '.join(empty)}")
         return self
 
 
@@ -148,23 +173,18 @@ def _echoes(text: str, question: str, guard: GuardConfig) -> bool:
     return False
 
 
-def _copies(
-    text: str,
-    expected_points: list[str],
-    previous_answers: list[str],
-    guard: GuardConfig,
-) -> bool:
-    """The reply pastes the grading points, or repeats an earlier answer."""
+def _copies(text: str, expected_points: list[str], guard: GuardConfig) -> bool:
+    """The reply pastes the grading points verbatim.
+
+    Only external content counts as copy-paste: an answer that merely
+    repeats an earlier one is the candidate reusing their own words (a
+    hint retry legitimately resubmits), so it is scored normally.
+    """
     lowered = text.lower()
     hits = sum(
         1 for point in expected_points if point.strip() and point.strip().lower() in lowered
     )
-    if hits >= guard.copy_paste_min_points:
-        return True
-    norm = " ".join(_tokens(text))
-    if not norm:
-        return False
-    return any(norm == " ".join(_tokens(previous)) for previous in previous_answers)
+    return hits >= guard.copy_paste_min_points
 
 
 def _shared_with_question(text: str, question: str, guard: GuardConfig) -> int:
@@ -187,7 +207,6 @@ def classify_answer(
     *,
     question: str,
     expected_points: list[str],
-    previous_answers: list[str],
     interview: InterviewConfig,
     guard: GuardConfig,
 ) -> GuardResult:
@@ -219,8 +238,8 @@ def classify_answer(
     if _echoes(text, question, guard):
         return GuardResult(ECHOES_QUESTION, "repeats the question")
 
-    if _copies(text, expected_points, previous_answers, guard):
-        return GuardResult(COPY_PASTE, "pastes grading points or an earlier answer")
+    if _copies(text, expected_points, guard):
+        return GuardResult(COPY_PASTE, "pastes grading points")
 
     shared = _shared_with_question(text, question, guard)
     if shared >= guard.min_shared_words:

@@ -242,6 +242,7 @@ def run_interview(inputs: dict, verbose: bool = False) -> dict:
     while "__interrupt__" in result:
         payload = result["__interrupt__"][0].value
         hint_text = payload.get("hint", "")
+        redirect_text = payload.get("redirect", "")
         if hint_text:
             # Day 4: a hint interrupt retries the SAME question.
             print(f"\nHint (question {question_number}):")
@@ -249,6 +250,15 @@ def run_interview(inputs: dict, verbose: bool = False) -> dict:
             print("Try that question again:")
             messages.append(
                 {"kind": "hint", "question": question_number, "text": hint_text}
+            )
+        elif redirect_text:
+            # Day 6: an unusable answer gets one redirect, then the SAME
+            # question again (never the same redirect twice).
+            print(f"\nNote (question {question_number}):")
+            print(redirect_text)
+            print("Try that question again:")
+            messages.append(
+                {"kind": "redirect", "question": question_number, "text": redirect_text}
             )
         else:
             print(f"\n--- Question {question_number} ---")
@@ -274,7 +284,7 @@ def run_interview(inputs: dict, verbose: bool = False) -> dict:
             )
         if verbose:
             _print_turn_detail(result)
-        if not hint_text:
+        if not hint_text and not redirect_text:
             question_number += 1
     final = graph.get_state(config).values
     saved = save_session_answers(memory, final)  # best-effort, never raises
@@ -318,7 +328,9 @@ def print_summary(state: dict, weak_topics: list[str] | None = None) -> None:
         if turn.topic not in topics:
             topics.append(turn.topic)
         if evaluation is None:
-            print("  Score: not evaluated")
+            # Day 6: the guard records why an answer never got a score.
+            why = f" - unusable answer: {turn.input_class}" if turn.input_class else ""
+            print(f"  Score: not evaluated{why}")
             continue
         averages.append(evaluation.average())
         breakdown = ", ".join(f"{k}={v}" for k, v in evaluation.scores.items())
