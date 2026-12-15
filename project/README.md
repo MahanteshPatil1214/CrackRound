@@ -61,7 +61,7 @@ START -> [analyze_resume] -> plan -> ask -> wait_for_answer -> evaluate -> decid
   asks an easy question, `skill_topic` gets its scope from the candidate's own
   resume, `resume_project` asks about a project they built (name, description,
   tech stack; `expected_points` 3-5) through `prompts/resume_project_v1.md`.
-  Everything else renders `prompts/interviewer_v1.md` with `{{placeholders}}`
+  Everything else renders `prompts/interviewer_v2.md` with `{{placeholders}}`
   via `llm/client.py`. Follow-ups include the candidate's previous answer.
 - **wait_for_answer** — LangGraph `interrupt()`; the runner (or a test)
   resumes with `Command(resume=<answer>)`. The agent core never touches the UI.
@@ -85,7 +85,7 @@ carries the full plan (kind, difficulty, follow-up cap, project ref, rationale).
 | `config/levels.yaml` | Level meaning (fresher/junior/mid), difficulty depth (easy/medium/hard), per-role topic scopes (`{{topic_scope}}`) |
 | `config/interview.yaml` | `max_main_questions`, `pass_score`, every follow-up threshold and answer truncation limit |
 | `prompts/planner_v1.md` (+ `planner_repair_v1.md`) | The plan the model must produce, and the one-shot repair wording |
-| `prompts/interviewer_v1.md` | Interviewer behaviour (one question, no praise, warm-up greeting, never read the plan aloud, follow-ups quote the answer) |
+| `prompts/interviewer_v2.md` | Interviewer behaviour (one question, no praise, warm-up greeting, never read the plan aloud, follow-ups quote the answer) |
 | `prompts/resume_project_v1.md` | Question + `expected_points` for a project the candidate built |
 | `.env` | `LLM_PROVIDER` (`groq`/`offline`/`openai`), `LLM_MODEL`, `LLM_API_KEY`, `LLM_BASE_URL`, `EVALUATOR` (`mock`/`real`), `RESUME_ANALYZER` (`mock`/`real`) |
 
@@ -136,7 +136,7 @@ project/
   agent/nodes/      analyze_resume.py, plan.py, ask.py (ask + wait_for_answer),
                     evaluate.py, decide.py, end.py
   llm/client.py     the single LLM wrapper (provider swap, token logging)
-  prompts/          planner_v1.md, interviewer_v1.md, resume_project_v1.md,
+  prompts/          planner_v1.md, interviewer_v2.md, resume_project_v1.md,
                     rationale/scope/intro templates + offline stub templates
   config/           levels.yaml, interview.yaml, question_bank.yaml
   data/sample_resumes/   fresher_backend.json, junior_frontend.json, mid_backend.json

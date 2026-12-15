@@ -25,6 +25,7 @@ from langgraph.types import interrupt
 
 from llm.client import LLMClient, load_prompt, render_prompt
 from tools.question_bank import get_questions
+from tools.quality_checks import regenerate_once
 
 from ..config_loader import InterviewConfig, LevelsFile
 from ..followup import generate_followup
@@ -189,10 +190,13 @@ def _ask_opening(
             {"role": state.role, "level": state.level, "difficulty": difficulty},
         ),
     }
-    prompt = render_prompt(load_prompt("interviewer_v1.md"), values)
+    prompt = render_prompt(load_prompt("interviewer_v2.md"), values)
     question = ""
     try:
         question = llm.complete(prompt, variables=values).text.strip()
+        # Day 6: a message the linter flags is regenerated exactly once.
+        if question:
+            question = regenerate_once(llm, prompt, values, question)
     except Exception as exc:  # noqa: BLE001 - bank fallback must not kill the turn
         logger.warning("Question LLM call failed (%s); falling back", exc)
     if not question:

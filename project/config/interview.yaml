@@ -42,6 +42,9 @@ interview:
     clarify_max_words: 12
     # Link check: the follow-up must share an N-word phrase with the answer.
     link_ngram: 3
+    # Day 6: the offline follow-up quotes at most this many words of the
+    # answer, keeping the deterministic message under quality.yaml max_words.
+    quote_max_words: 10
 
   answers:
     # Truncate before any LLM call (evaluator input) ...

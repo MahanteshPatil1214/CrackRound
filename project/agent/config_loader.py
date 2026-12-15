@@ -45,6 +45,10 @@ class FollowUpConfig(BaseModel):
     correct_gently_max_correctness: int = Field(ge=1, le=5)
     clarify_max_words: int = Field(ge=1)
     link_ngram: int = Field(ge=2)
+    # Day 6: the offline follow-up quotes at most this many words of the
+    # candidate's answer, so the deterministic template stays under the
+    # linter's too_long cap (config/quality.yaml max_words).
+    quote_max_words: int = Field(ge=1)
 
 
 class AnswerConfig(BaseModel):

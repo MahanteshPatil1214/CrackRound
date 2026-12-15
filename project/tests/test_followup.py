@@ -172,6 +172,41 @@ def test_both_attempts_unlinked_still_returns_without_crashing(
     assert "still does not reference" in caplog.text
 
 
+def test_lint_flagged_follow_up_regenerates_once() -> None:
+    """A LINKED attempt the linter flags is regenerated exactly once.
+
+    The link check passes both attempts, so the retry is driven purely by
+    the Day-6 linter (praise in a neutral interviewer message).
+    """
+    answer = "The database locks rows until the transaction commits here"
+    llm = ScriptedLLM([
+        "You said locks rows until commit - great job! What next?",
+        "You said locks rows until commit - what happens on deadlock?",
+    ])
+
+    result = _generate(llm, answer=answer)
+
+    assert len(llm.calls) == 2
+    assert "great job" not in result.lower()
+    assert "rejected by a quality check" in llm.calls[1]["prompt"]
+    assert "generic_praise" in llm.calls[1]["prompt"]
+    assert llm.calls[1]["variables"]["previous_followup"].startswith("You said locks")
+
+
+def test_offline_followup_quotes_a_short_excerpt_of_a_pasted_essay() -> None:
+    """The deterministic follow-up quotes quote_max_words, staying under the
+    linter's too_long cap even when the candidate pasted 60 words."""
+    from tools.quality_checks import load_quality
+
+    answer = " ".join(["word"] * 60)
+
+    result = _generate(RaisingLLM(), answer=answer)
+
+    quoted = " ".join(["word"] * INTERVIEW.follow_up.quote_max_words)
+    assert quoted in result                          # their words, verbatim
+    assert len(result.split()) < load_quality().max_words
+
+
 def test_prompt_contains_the_answer_and_expected_points() -> None:
     """The follow-up prompt feeds the answer, scores and expected points."""
     answer = "I would add a composite index on the foreign key column"
@@ -186,16 +221,19 @@ def test_prompt_contains_the_answer_and_expected_points() -> None:
 
 
 def test_followup_prompt_file_states_the_key_rules() -> None:
-    """prompts/followup_v1.md carries the Day-2 rules (one question, no
-    praise, no answer reveal, must reference the candidate's words)."""
+    """The live follow-up prompt (followup_v2.md) carries the rules: one
+    question, no praise, no answer reveal, must reference the candidate's
+    words, neutral acknowledgements only."""
+    from agent.followup import FOLLOWUP_PROMPT_FILE
     from llm.client import load_prompt
 
-    text = load_prompt("followup_v1.md").lower()
+    text = load_prompt(FOLLOWUP_PROMPT_FILE).lower()
 
     assert "exactly one question" in text
     assert "great answer" in text      # ban list quoted so the LLM can avoid it
     assert "do not reveal" in text
     assert "up to 10 words" in text or "quote a short phrase" in text
+    assert "neutral acknowledgement" in text
 
 
 # --- LLM-unavailable fallbacks ---------------------------------------------

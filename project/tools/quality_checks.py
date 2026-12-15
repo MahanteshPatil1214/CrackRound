@@ -9,22 +9,31 @@ or phrase lists live in this file. Four rules:
 - ``answer_leak``     - the message gives the full answer away
 
 ``lint_message`` checks one string; ``lint_session`` checks the messages of
-a saved transcript. The module is also a CLI::
+a saved transcript. ``regenerate_once`` is the ask/follow-up/hint nodes'
+shared "lint, then re-ask the LLM exactly once" helper. The module is also
+a CLI::
 
     python -m tools.quality_checks logs/transcripts/session_....json
 """
 from __future__ import annotations
 
 import json
+import logging
 import sys
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import yaml
 from pydantic import BaseModel, Field, field_validator
 
 from llm.client import PROJECT_ROOT
+
+if TYPE_CHECKING:  # pragma: no cover - typing only, no runtime import cost
+    from llm.client import LLMClient
+
+logger = logging.getLogger("tools.quality_checks")
 
 QUALITY_PATH = PROJECT_ROOT / "config" / "quality.yaml"
 
@@ -138,6 +147,61 @@ def lint_session(
                 }
             )
     return findings
+
+
+def rejection_note(violations: list[Violation]) -> str:
+    """Prompt suffix telling the model why its message was rejected.
+
+    Empty for a clean message, so callers can always append it.
+    """
+    if not violations:
+        return ""
+    listed = "; ".join(str(violation) for violation in violations)
+    return (
+        "\n\nYour previous attempt was rejected by a quality check: "
+        f"{listed}. Fix exactly that and output the message again."
+    )
+
+
+def regenerate_once(
+    llm: "LLMClient", prompt: str, values: dict[str, str], first: str
+) -> str:
+    """Re-ask the LLM exactly once when ``first`` fails the linter.
+
+    Shared by the ask, follow-up and hint nodes: a flagged message gets one
+    regeneration with the violations spelled out; a clean message is returned
+    untouched. Never raises - on any failure the first attempt is kept, so a
+    linter or provider problem can never break a live interview.
+    """
+    try:
+        violations = lint_message(first)
+    except Exception as exc:  # noqa: BLE001 - broken config must not kill a turn
+        logger.warning("Linter unavailable (%s); keeping the message", exc)
+        return first
+    if not violations:
+        return first
+    logger.warning(
+        "Message flagged by the linter (%s); regenerating once",
+        "; ".join(str(violation) for violation in violations),
+    )
+    try:
+        second = llm.complete(
+            prompt + rejection_note(violations), variables=values
+        ).text.strip()
+    except Exception as exc:  # noqa: BLE001 - keep the first attempt over dying
+        logger.warning("Message regeneration failed (%s); keeping first attempt", exc)
+        return first
+    if not second:
+        return first
+    try:
+        if lint_message(second):
+            logger.warning(
+                "Message still flagged after one regeneration; accepting: %r",
+                second[:120],
+            )
+    except Exception as exc:  # noqa: BLE001 - the second attempt already exists
+        logger.warning("Linter unavailable on retry (%s); accepting message", exc)
+    return second
 
 
 def main(argv: list[str] | None = None) -> int:

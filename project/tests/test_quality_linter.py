@@ -2,17 +2,20 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
 
+from llm.client import LLMResult, LLMUsage
 from tools.quality_checks import (
     QualityConfig,
     lint_message,
     lint_session,
     load_quality,
     main,
+    regenerate_once,
 )
 
 
@@ -167,3 +170,84 @@ def test_cli_on_transcript_returns_one_when_dirty(tmp_path: Path) -> None:
 def test_cli_requires_exactly_one_file() -> None:
     """No file (or too many) prints usage and exits 2."""
     assert main([]) == 2
+
+
+# --- regenerate_once (shared by ask, follow-up and hint) --------------------
+
+
+class _ScriptedLLM:
+    """Returns canned texts (or raises) in order; records every call."""
+
+    def __init__(self, texts: list) -> None:
+        self.texts = list(texts)
+        self.calls: list[dict] = []
+
+    def complete(self, prompt: str, variables: dict | None = None) -> LLMResult:
+        self.calls.append({"prompt": prompt, "variables": dict(variables or {})})
+        text = self.texts[min(len(self.calls) - 1, len(self.texts) - 1)]
+        if isinstance(text, Exception):
+            raise text
+        return LLMResult(
+            text=text,
+            usage=LLMUsage(model="scripted", prompt_tokens=0, completion_tokens=0),
+        )
+
+
+def test_regenerate_once_returns_a_clean_message_without_extra_calls() -> None:
+    """A message that passes the linter is returned untouched - zero calls."""
+    llm = _ScriptedLLM(["What is a race condition?"])
+
+    out = regenerate_once(llm, "PROMPT", {"mode": "opening"}, "What is a race condition?")
+
+    assert out == "What is a race condition?"
+    assert llm.calls == []
+
+
+def test_regenerate_once_asks_again_with_the_violations() -> None:
+    """A flagged message gets exactly one retry that names the violations."""
+    flagged = "Great job! Want to go deeper?"
+    llm = _ScriptedLLM(["What is a race condition?"])  # the retry's reply
+
+    out = regenerate_once(llm, "PROMPT", {"mode": "follow-up"}, flagged)
+
+    assert out == "What is a race condition?"
+    assert len(llm.calls) == 1
+    assert llm.calls[0]["prompt"].startswith("PROMPT")
+    assert "rejected by a quality check" in llm.calls[0]["prompt"]
+    assert "generic_praise" in llm.calls[0]["prompt"]
+    assert llm.calls[0]["variables"]["mode"] == "follow-up"
+
+
+def test_regenerate_once_never_asks_twice(caplog) -> None:
+    """Regenerate ONCE: a still-flagged second attempt is accepted, not re-asked."""
+    llm = _ScriptedLLM(["Excellent work!"])  # the retry's reply - still flagged
+
+    with caplog.at_level(logging.WARNING, logger="tools.quality_checks"):
+        out = regenerate_once(llm, "P", {}, "Great job!")
+
+    assert out == "Excellent work!"
+    assert len(llm.calls) == 1
+    assert "still flagged" in caplog.text
+
+
+def test_regenerate_once_keeps_the_first_attempt_when_the_retry_fails() -> None:
+    """A provider error during the retry keeps the original message."""
+    llm = _ScriptedLLM([ConnectionError("provider down")])
+
+    out = regenerate_once(llm, "P", {}, "Great job!")
+
+    assert out == "Great job!"
+    assert len(llm.calls) == 1
+
+
+def test_regenerate_once_survives_a_broken_linter(monkeypatch) -> None:
+    """A linter failure never costs the message and never calls the LLM."""
+
+    def boom(text: str) -> list:
+        raise RuntimeError("config unreadable")
+
+    monkeypatch.setattr("tools.quality_checks.lint_message", boom)
+    llm = _ScriptedLLM(["What is a race condition?"])
+
+    assert regenerate_once(llm, "P", {}, "Great job!") == "Great job!"
+    assert llm.calls == []
