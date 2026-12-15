@@ -238,6 +238,7 @@ def run_interview(inputs: dict, verbose: bool = False) -> dict:
     if verbose:
         _print_plan(result)
     question_number = 1
+    first_payload = True  # a hint/redirect retries the current question
     messages: list[dict] = []  # every interviewer line the candidate saw
     while "__interrupt__" in result:
         payload = result["__interrupt__"][0].value
@@ -261,6 +262,11 @@ def run_interview(inputs: dict, verbose: bool = False) -> dict:
                 {"kind": "redirect", "question": question_number, "text": redirect_text}
             )
         else:
+            # Only a NEW question advances the counter: hints and redirects
+            # stay on the number of the question they retry.
+            if not first_payload:
+                question_number += 1
+            first_payload = False
             print(f"\n--- Question {question_number} ---")
             print(payload["question"])
             messages.append(
@@ -284,8 +290,6 @@ def run_interview(inputs: dict, verbose: bool = False) -> dict:
             )
         if verbose:
             _print_turn_detail(result)
-        if not hint_text and not redirect_text:
-            question_number += 1
     final = graph.get_state(config).values
     saved = save_session_answers(memory, final)  # best-effort, never raises
     if hasattr(memory, "complete_session"):
