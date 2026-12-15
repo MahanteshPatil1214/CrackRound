@@ -1,7 +1,7 @@
 """LangGraph wiring for the interview loop (Day 2: real loop, Day 3: planning).
 
-Flow: START -> [analyze_resume] -> plan -> ask -> wait_for_answer -> evaluate
-      -> adapt -> hint -> decide -> ask | end
+Flow: START -> [analyze_resume] -> plan -> ask -> wait_for_answer -> guard
+      -> evaluate -> adapt -> hint -> decide -> ask | end
       (a hint routes back to wait_for_answer so the candidate retries)
 
 ``analyze_resume`` runs only when the session carries resume text; a
@@ -9,6 +9,9 @@ pre-parsed analysis (--resume-json) goes straight to ``plan``.
 
 Day 4: ``adapt`` runs the rule-based difficulty controller between evaluate
 and decide, so the next question is asked at the adapted difficulty.
+
+Day 6: ``guard`` classifies the candidate's answer (input guard) before it
+is scored; the verdict lands in ``state.input_class``.
 
 Config is loaded once through the typed loaders in agent/config_loader.py:
 levels.yaml supplies level/difficulty semantics, interview.yaml every
@@ -36,6 +39,7 @@ from .nodes import ask as ask_nodes
 from .nodes import decide as decide_nodes
 from .nodes import end as end_nodes
 from .nodes import evaluate as evaluate_nodes
+from .nodes import guard as guard_nodes
 from .nodes import hint as hint_nodes
 from .nodes import plan as plan_nodes
 from .planning import InterviewPlan
@@ -84,6 +88,8 @@ def build_graph(
     )
     graph.add_node("ask", ask_nodes.make_ask_node(llm, levels, interview))
     graph.add_node("wait_for_answer", ask_nodes.wait_for_answer)
+    # Day 6: classify the answer before it reaches the evaluator.
+    graph.add_node("guard", guard_nodes.make_guard_node(llm, interview))
     graph.add_node(
         "evaluate",
         evaluate_nodes.make_evaluate_node(evaluator, interview),
@@ -104,7 +110,8 @@ def build_graph(
     graph.add_edge("analyze_resume", "plan")
     graph.add_edge("plan", "ask")
     graph.add_edge("ask", "wait_for_answer")
-    graph.add_edge("wait_for_answer", "evaluate")
+    graph.add_edge("wait_for_answer", "guard")
+    graph.add_edge("guard", "evaluate")
     graph.add_edge("evaluate", "adapt")
     graph.add_edge("adapt", "hint")
     graph.add_conditional_edges(

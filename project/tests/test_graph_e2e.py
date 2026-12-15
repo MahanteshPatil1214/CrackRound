@@ -59,7 +59,10 @@ def test_full_interview_runs_end_to_end() -> None:
     assert final["user_id"] == "test_user"
     assert final["session_id"] == "test_session"
     # one planner call + one opening question per main turn + one follow-up
-    assert len(llm.calls) == 7
+    # + input-guard LLM checks only where the rules could not decide: the
+    # first answer is too short (no call) and answers 4-6 repeat an earlier
+    # answer verbatim (copy_paste, no call) - 7 + 2 = 9
+    assert len(llm.calls) == 9
     assert llm.calls[0]["variables"]["mode"] == "plan"
 
 

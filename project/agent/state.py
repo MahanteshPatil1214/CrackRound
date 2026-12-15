@@ -121,6 +121,15 @@ class InterviewState(BaseModel):
         description="Weak topics pulled into this plan from earlier sessions",
     )
 
+    # --- input guard (Day 6) ---
+    # Verdict of the guard node for the answer just given; the empty string
+    # means no guard run yet (or nothing to classify). Step 6 routes on it.
+    input_class: str = Field(
+        default="",
+        description="valid | empty | too_short | gibberish | very_long | "
+        "echoes_question | copy_paste | off_topic",
+    )
+
     # --- internal control flow ---
     decision: Literal["start", "follow_up", "next_topic", "end"] = Field(
         default="start", description="What the decide node chose after the last answer"

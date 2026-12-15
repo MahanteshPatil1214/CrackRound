@@ -1,0 +1,33 @@
+# Day 6 input guard: thresholds for classifying the candidate's answer.
+# agent/input_guard.py is the only reader; no threshold lives in Python.
+
+input_guard:
+  # Fewer than this many words (and not a known "I don't know" reply) is
+  # too_short - there is nothing to score or follow up on.
+  min_words: 3
+  # More than this many words is very_long (the evaluator truncates anyway).
+  max_words: 400
+
+  # Gibberish signals: share of non-space characters that are letters, and
+  # share of words that contain a vowel. Code snippets and normal prose
+  # comfortably clear both; keyboard mash does not.
+  gibberish_min_alpha_ratio: 0.5
+  gibberish_min_vowel_ratio: 0.5
+
+  # echoes_question: a verbatim N-word phrase shared with the question, or
+  # this share of the question's content words repeated in the answer.
+  echo_ngram: 5
+  echo_min_ratio: 0.8
+
+  # copy_paste: at least this many expected_points found verbatim, or an
+  # answer identical to an earlier one in this session.
+  copy_paste_min_points: 2
+
+  # The LLM check (valid vs off_topic) only runs when the rules are
+  # inconclusive AND the answer shares fewer than this many content words
+  # (>= content_word_min_len letters) with the question.
+  min_shared_words: 1
+  content_word_min_len: 4
+
+  # Truncate the reply shown to the LLM check (token economy).
+  max_chars_for_llm_check: 600
