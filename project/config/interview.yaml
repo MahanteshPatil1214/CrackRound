@@ -41,6 +41,11 @@ interview:
     # The single line shown after any end reason; {reason} is replaced with
     # why the interview ended (typed 'end', time limit, question limit, ...).
     closing_line: "Interview over: {reason}. Your session is saved - answers, transcript and summary below."
+    # Reasons for the two exits that never reach decide(): the candidate
+    # typed 'quit', or the runner hit an unexpected problem (Day 6
+    # resilience - the full detail goes to the log, never to the screen).
+    quit_reason: "the candidate quit the session"
+    crash_reason: "an unexpected problem on our side"
 
   follow_up:
     # Hard cap: at most one follow-up per topic.

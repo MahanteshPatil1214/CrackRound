@@ -150,12 +150,24 @@ def test_evaluator_failures_are_not_skips() -> None:
 
 def test_end_config_rejects_a_multi_line_closing_line() -> None:
     with pytest.raises(ValueError, match="single non-blank line"):
-        EndConfig(max_minutes=30, max_skips=3, closing_line="bye\nsee you")
+        EndConfig(
+            max_minutes=30,
+            max_skips=3,
+            closing_line="bye\nsee you",
+            quit_reason="bye",
+            crash_reason="oops",
+        )
 
 
 def test_end_thresholds_must_be_positive() -> None:
     with pytest.raises(ValidationError):
-        EndConfig(max_minutes=0, max_skips=3, closing_line="bye {reason}")
+        EndConfig(
+            max_minutes=0,
+            max_skips=3,
+            closing_line="bye {reason}",
+            quit_reason="bye",
+            crash_reason="oops",
+        )
 
 
 # --- graph: the interview really ends on each reason -------------------------
@@ -319,7 +331,7 @@ def test_runner_quit_still_prints_one_line_and_saves(monkeypatch) -> None:
     out, transcripts = _run_runner(monkeypatch, final, answers=["quit"])
 
     closing = INTERVIEW.end.closing_line.replace(
-        "{reason}", "candidate quit the session"
+        "{reason}", INTERVIEW.end.quit_reason
     )
     assert out.count(closing) == 1
     assert out.index(closing) < out.index("Saved 1 answers to memory")

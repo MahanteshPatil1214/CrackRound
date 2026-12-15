@@ -11,7 +11,9 @@ answer ends the interview cleanly after that turn. The interview also ends
 after max_main_questions, after end.max_minutes of wall-clock time, or after
 end.max_skips unusable answers in a row (config/interview.yaml). Whatever
 the end reason, the runner prints ONE closing line and still saves memory,
-the transcript and the score summary.
+the transcript and the score summary - and if anything unexpected breaks
+mid-interview (LLM, evaluator, Ctrl+C), it stops with that same friendly
+line instead of a stack trace.
 
 Resume input:
     --resume FILE       plain-text resume, analyzed by RESUME_ANALYZER
@@ -52,6 +54,8 @@ from llm.client import get_llm_client
 USER_ID = "test_user"  # Day 1: single test user until login exists (Phase 2)
 
 ROLES = ["backend", "frontend"]
+
+logger = logging.getLogger("run_terminal")
 
 
 def configure_stdout() -> None:
@@ -237,68 +241,84 @@ def run_interview(inputs: dict, verbose: bool = False) -> dict:
         )
     graph = build_graph(memory=memory)
     config = {"configurable": {"thread_id": inputs["session_id"]}}
-    result = graph.invoke(inputs, config)
-    if verbose:
-        _print_plan(result)
     question_number = 1
     first_payload = True  # a hint/redirect retries the current question
     messages: list[dict] = []  # every interviewer line the candidate saw
     quit_early = False  # candidate typed 'quit' instead of finishing
-    while "__interrupt__" in result:
-        payload = result["__interrupt__"][0].value
-        hint_text = payload.get("hint", "")
-        redirect_text = payload.get("redirect", "")
-        if hint_text:
-            # Day 4: a hint interrupt retries the SAME question.
-            print(f"\nHint (question {question_number}):")
-            print(hint_text)
-            print("Try that question again:")
-            messages.append(
-                {"kind": "hint", "question": question_number, "text": hint_text}
-            )
-        elif redirect_text:
-            # Day 6: an unusable answer gets one redirect, then the SAME
-            # question again (never the same redirect twice).
-            print(f"\nNote (question {question_number}):")
-            print(redirect_text)
-            print("Try that question again:")
-            messages.append(
-                {"kind": "redirect", "question": question_number, "text": redirect_text}
-            )
-        else:
-            # Only a NEW question advances the counter: hints and redirects
-            # stay on the number of the question they retry.
-            if not first_payload:
-                question_number += 1
-            first_payload = False
-            print(f"\n--- Question {question_number} ---")
-            print(payload["question"])
-            messages.append(
-                {
-                    "kind": "question",
-                    "question": question_number,
-                    "topic": payload.get("topic", ""),
-                    "text": payload["question"],
-                }
-            )
-        answer = read_answer()
-        if answer is None:
-            # 'quit': stop the loop; the single closing line comes after it.
-            quit_early = True
-            break
-        result = graph.invoke(Command(resume=answer), config)
-        neutral = result.get("neutral_line", "")
-        if neutral:
-            print(neutral)
-            messages.append(
-                {"kind": "neutral", "question": question_number, "text": neutral}
-            )
+    crashed = False  # Day 6: an unexpected problem stopped the interview
+    # Day 6 resilience: any failure here (LLM client, graph node, Ctrl+C)
+    # ends the interview gracefully - one friendly line, no stack trace -
+    # and the memory/transcript/summary saves below still run.
+    try:
+        result = graph.invoke(inputs, config)
         if verbose:
-            _print_turn_detail(result)
-    final = graph.get_state(config).values
+            _print_plan(result)
+        while "__interrupt__" in result:
+            payload = result["__interrupt__"][0].value
+            hint_text = payload.get("hint", "")
+            redirect_text = payload.get("redirect", "")
+            if hint_text:
+                # Day 4: a hint interrupt retries the SAME question.
+                print(f"\nHint (question {question_number}):")
+                print(hint_text)
+                print("Try that question again:")
+                messages.append(
+                    {"kind": "hint", "question": question_number, "text": hint_text}
+                )
+            elif redirect_text:
+                # Day 6: an unusable answer gets one redirect, then the SAME
+                # question again (never the same redirect twice).
+                print(f"\nNote (question {question_number}):")
+                print(redirect_text)
+                print("Try that question again:")
+                messages.append(
+                    {"kind": "redirect", "question": question_number, "text": redirect_text}
+                )
+            else:
+                # Only a NEW question advances the counter: hints and redirects
+                # stay on the number of the question they retry.
+                if not first_payload:
+                    question_number += 1
+                first_payload = False
+                print(f"\n--- Question {question_number} ---")
+                print(payload["question"])
+                messages.append(
+                    {
+                        "kind": "question",
+                        "question": question_number,
+                        "topic": payload.get("topic", ""),
+                        "text": payload["question"],
+                    }
+                )
+            answer = read_answer()
+            if answer is None:
+                # 'quit': stop the loop; the single closing line comes after it.
+                quit_early = True
+                break
+            result = graph.invoke(Command(resume=answer), config)
+            neutral = result.get("neutral_line", "")
+            if neutral:
+                print(neutral)
+                messages.append(
+                    {"kind": "neutral", "question": question_number, "text": neutral}
+                )
+            if verbose:
+                _print_turn_detail(result)
+    except (Exception, KeyboardInterrupt) as exc:  # noqa: BLE001 - friendly stop
+        # One short line on the log (full detail at DEBUG), never a traceback
+        # on the candidate's screen.
+        logger.warning("Interview stopped by an unexpected problem: %s", exc)
+        logger.debug("Interview failure detail", exc_info=True)
+        crashed = True
+    try:
+        final = graph.get_state(config).values
+    except Exception as exc:  # noqa: BLE001 - even the checkpoint can be gone
+        logger.warning("Could not read the final session state (%s); saving nothing", exc)
+        final = {}
+        crashed = True
     # Day 6: exactly one closing line for ANY end reason (typed 'end',
-    # quit, question/time limit, too many skips), before anything is saved.
-    _print_closing_line(final, quit_early=quit_early)
+    # quit, question/time limit, too many skips, crash), before anything is saved.
+    _print_closing_line(final, quit_early=quit_early, crashed=crashed)
     saved = save_session_answers(memory, final)  # best-effort, never raises
     if hasattr(memory, "complete_session"):
         memory.complete_session(inputs["session_id"])
@@ -314,19 +334,26 @@ def run_interview(inputs: dict, verbose: bool = False) -> dict:
     return final
 
 
-def _print_closing_line(state: dict, quit_early: bool = False) -> None:
+def _print_closing_line(
+    state: dict, quit_early: bool = False, crashed: bool = False
+) -> None:
     """Print the ONE closing line for this session's end reason.
 
     The wording lives in config/interview.yaml (end.closing_line) with a
     {reason} placeholder filled from decide's final decision_reason - so
     every end path (typed 'end', quit, time limit, question limit, too many
-    skips) says why it stopped, in a single line, before anything is saved.
+    skips, unexpected crash) says why it stopped, in a single line, before
+    anything is saved. quit/crash reasons come from end.quit_reason and
+    end.crash_reason.
     """
-    if quit_early:
-        reason = "candidate quit the session"
+    end = load_interview().end
+    if crashed:
+        reason = end.crash_reason
+    elif quit_early:
+        reason = end.quit_reason
     else:
         reason = str(state.get("decision_reason") or "session complete")
-    line = load_interview().end.closing_line.replace("{reason}", reason)
+    line = end.closing_line.replace("{reason}", reason)
     print(f"\n{line}")
 
 

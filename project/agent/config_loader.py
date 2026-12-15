@@ -97,14 +97,17 @@ class EndConfig(BaseModel):
     max_minutes: int = Field(ge=1)
     max_skips: int = Field(ge=1)
     closing_line: str = Field(min_length=1)
+    # Reasons filled into closing_line for the exits that never reach decide.
+    quit_reason: str = Field(min_length=1)
+    crash_reason: str = Field(min_length=1)
 
-    @field_validator("closing_line")
+    @field_validator("closing_line", "quit_reason", "crash_reason")
     @classmethod
     def _single_nonblank_line(cls, value: str) -> str:
-        """The closing line is printed as one line; reject blanks/newlines."""
+        """Every closing-line phrase is printed as one line; reject blanks."""
         cleaned = value.strip()
         if not cleaned or "\n" in cleaned or "\r" in cleaned:
-            raise ValueError("closing_line must be a single non-blank line")
+            raise ValueError("closing_line phrases must be single non-blank lines")
         return cleaned
 
 

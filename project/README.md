@@ -82,6 +82,12 @@ START -> [analyze_resume] -> plan -> ask -> wait_for_answer -> guard -> evaluate
   Whatever the end reason, the runner prints one closing line
   (`end.closing_line`, reason included) and still saves memory, transcript
   and the summary.
+- **resilience** — a failing question call retries once, then falls back to
+  the question bank and the offline template; a failed follow-up becomes a
+  normal opening; a failed evaluator leaves the turn unevaluated (decide
+  just advances); and any unexpected crash stops the runner with one
+  friendly config line (`end.crash_reason`) instead of a stack trace, with
+  the memory/transcript/summary saves still running.
 
 State (`agent/state.py`): `role, level, difficulty, resume_summary, plan,
 interview_plan, resume_analysis, history, scores, weak_topics,

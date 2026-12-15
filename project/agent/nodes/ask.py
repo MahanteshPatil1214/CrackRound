@@ -108,29 +108,43 @@ def make_ask_node(
 def _ask_followup(
     llm: LLMClient, levels: LevelsFile, interview: InterviewConfig, state: InterviewState
 ) -> dict:
-    """Generate one follow-up tied to the candidate's actual answer."""
+    """Generate one follow-up tied to the candidate's actual answer.
+
+    Day 6 resilience: when follow-up generation fails outright, the turn
+    falls back to a normal opening question instead of crashing - the
+    interview must live on without a follow-up.
+    """
     last = state.history[-1]
     if last.evaluation is None:
         raise RuntimeError("decide chose follow_up without an evaluation on the last turn")
     difficulty = _difficulty_for(state)
     level_cfg = levels.levels[state.level]
     diff_cfg = levels.difficulties[difficulty]
-    question = generate_followup(
-        llm,
-        role=state.role,
-        level=state.level,
-        level_description=level_cfg.description,
-        difficulty=difficulty,
-        difficulty_edge_cases=diff_cfg.edge_cases,
-        topic=state.current_topic,
-        question=last.question,
-        answer=last.answer,
-        evaluation=last.evaluation,
-        expected_points=last.expected_points,
-        interview=interview,
-    )
+    question = ""
+    try:
+        question = generate_followup(
+            llm,
+            role=state.role,
+            level=state.level,
+            level_description=level_cfg.description,
+            difficulty=difficulty,
+            difficulty_edge_cases=diff_cfg.edge_cases,
+            topic=state.current_topic,
+            question=last.question,
+            answer=last.answer,
+            evaluation=last.evaluation,
+            expected_points=last.expected_points,
+            interview=interview,
+        )
+    except Exception as exc:  # noqa: BLE001 - a live interview never dies here
+        logger.warning(
+            "Follow-up generation failed (%s); falling back to an opening question", exc
+        )
     if not question:
-        raise RuntimeError("Follow-up generator returned an empty question")
+        # No follow-up question available: ask a normal opening (bank or
+        # generated) on this topic rather than ending or raising.
+        logger.warning("No follow-up question produced; asking an opening instead")
+        return _ask_opening(llm, levels, interview, state)
     return {
         "current_question": question,
         "turn_count": state.turn_count + 1,
@@ -195,13 +209,21 @@ def _ask_opening(
     }
     prompt = render_prompt(load_prompt("interviewer_v2.md"), values)
     question = ""
-    try:
-        question = llm.complete(prompt, variables=values).text.strip()
-        # Day 6: a message the linter flags is regenerated exactly once.
+    # Day 6 resilience: retry the call once on failure, THEN fall back to
+    # the bank question / offline template below - never a stack trace.
+    for attempt in (1, 2):
+        try:
+            question = llm.complete(prompt, variables=values).text.strip()
+            # Day 6: a message the linter flags is regenerated exactly once.
+            if question:
+                question = regenerate_once(llm, prompt, values, question)
+        except Exception as exc:  # noqa: BLE001 - bank fallback must not kill the turn
+            logger.warning(
+                "Question LLM call failed (attempt %d/2) (%s)", attempt, exc
+            )
+            question = ""
         if question:
-            question = regenerate_once(llm, prompt, values, question)
-    except Exception as exc:  # noqa: BLE001 - bank fallback must not kill the turn
-        logger.warning("Question LLM call failed (%s); falling back", exc)
+            break
     if not question:
         if bank_q is None:
             # LLM down and no bank slot: ask the deterministic template from
