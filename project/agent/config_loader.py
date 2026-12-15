@@ -91,6 +91,23 @@ class DifficultyControllerConfig(BaseModel):
         return self
 
 
+class EndConfig(BaseModel):
+    """Day 6: when the interview ends and how the one closing line reads."""
+
+    max_minutes: int = Field(ge=1)
+    max_skips: int = Field(ge=1)
+    closing_line: str = Field(min_length=1)
+
+    @field_validator("closing_line")
+    @classmethod
+    def _single_nonblank_line(cls, value: str) -> str:
+        """The closing line is printed as one line; reject blanks/newlines."""
+        cleaned = value.strip()
+        if not cleaned or "\n" in cleaned or "\r" in cleaned:
+            raise ValueError("closing_line must be a single non-blank line")
+        return cleaned
+
+
 class InterviewConfig(BaseModel):
     """Everything the decide/evaluate nodes need, from config/interview.yaml."""
 
@@ -101,6 +118,7 @@ class InterviewConfig(BaseModel):
     max_hints_per_question: int = Field(ge=0)
     follow_up: FollowUpConfig
     answers: AnswerConfig
+    end: EndConfig
 
 
 class LevelsFile(BaseModel):

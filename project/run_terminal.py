@@ -7,8 +7,11 @@ Usage:
 Pick a role, level and difficulty; answer each question in the console.
 Answers may span multiple lines or be pasted code - submit with an empty
 line (or /end); 'quit' on the first line stops early; typing 'end' as the
-answer ends the interview cleanly after that turn. The interview ends after
-max_main_questions (config/interview.yaml) and prints a score summary.
+answer ends the interview cleanly after that turn. The interview also ends
+after max_main_questions, after end.max_minutes of wall-clock time, or after
+end.max_skips unusable answers in a row (config/interview.yaml). Whatever
+the end reason, the runner prints ONE closing line and still saves memory,
+the transcript and the score summary.
 
 Resume input:
     --resume FILE       plain-text resume, analyzed by RESUME_ANALYZER
@@ -240,6 +243,7 @@ def run_interview(inputs: dict, verbose: bool = False) -> dict:
     question_number = 1
     first_payload = True  # a hint/redirect retries the current question
     messages: list[dict] = []  # every interviewer line the candidate saw
+    quit_early = False  # candidate typed 'quit' instead of finishing
     while "__interrupt__" in result:
         payload = result["__interrupt__"][0].value
         hint_text = payload.get("hint", "")
@@ -279,7 +283,8 @@ def run_interview(inputs: dict, verbose: bool = False) -> dict:
             )
         answer = read_answer()
         if answer is None:
-            print("Ending the interview early.")
+            # 'quit': stop the loop; the single closing line comes after it.
+            quit_early = True
             break
         result = graph.invoke(Command(resume=answer), config)
         neutral = result.get("neutral_line", "")
@@ -291,6 +296,9 @@ def run_interview(inputs: dict, verbose: bool = False) -> dict:
         if verbose:
             _print_turn_detail(result)
     final = graph.get_state(config).values
+    # Day 6: exactly one closing line for ANY end reason (typed 'end',
+    # quit, question/time limit, too many skips), before anything is saved.
+    _print_closing_line(final, quit_early=quit_early)
     saved = save_session_answers(memory, final)  # best-effort, never raises
     if hasattr(memory, "complete_session"):
         memory.complete_session(inputs["session_id"])
@@ -304,6 +312,22 @@ def run_interview(inputs: dict, verbose: bool = False) -> dict:
     print_token_usage()
     _print_session_cost(memory, inputs["session_id"])
     return final
+
+
+def _print_closing_line(state: dict, quit_early: bool = False) -> None:
+    """Print the ONE closing line for this session's end reason.
+
+    The wording lives in config/interview.yaml (end.closing_line) with a
+    {reason} placeholder filled from decide's final decision_reason - so
+    every end path (typed 'end', quit, time limit, question limit, too many
+    skips) says why it stopped, in a single line, before anything is saved.
+    """
+    if quit_early:
+        reason = "candidate quit the session"
+    else:
+        reason = str(state.get("decision_reason") or "session complete")
+    line = load_interview().end.closing_line.replace("{reason}", reason)
+    print(f"\n{line}")
 
 
 def print_summary(state: dict, weak_topics: list[str] | None = None) -> None:

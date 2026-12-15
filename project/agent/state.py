@@ -162,6 +162,15 @@ class InterviewState(BaseModel):
         default=False,
         description="Candidate typed 'end'; decide ends without scoring that turn",
     )
+    # Day 6: wall-clock start of the session (epoch seconds), stamped by the
+    # plan node; decide ends the interview once end.max_minutes has passed.
+    # 0 means "never stamped" (states built without the plan node), which
+    # skips the time check.
+    started_at: float = Field(
+        default=0.0,
+        ge=0,
+        description="Epoch seconds when the session started (0 = no limit known)",
+    )
     is_follow_up: bool = Field(
         default=False, description="Whether current_question is a follow-up question"
     )

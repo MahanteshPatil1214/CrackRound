@@ -29,6 +29,19 @@ interview:
   # Day 4: hints per question before the interviewer moves on.
   max_hints_per_question: 1
 
+  # Day 6: end conditions. decide() ends the interview on any of these;
+  # the runner then prints ONE closing line and still saves memory,
+  # transcript and the summary.
+  end:
+    # Wall-clock limit for the whole session; decide ends at the next answer.
+    max_minutes: 30
+    # Consecutive unusable answers (empty/gibberish/... never scored)
+    # before the interview ends early instead of running on forever.
+    max_skips: 3
+    # The single line shown after any end reason; {reason} is replaced with
+    # why the interview ended (typed 'end', time limit, question limit, ...).
+    closing_line: "Interview over: {reason}. Your session is saved - answers, transcript and summary below."
+
   follow_up:
     # Hard cap: at most one follow-up per topic.
     max_per_topic: 1

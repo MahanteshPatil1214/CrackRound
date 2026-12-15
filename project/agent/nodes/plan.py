@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from typing import Callable
 
 from pydantic import ValidationError
@@ -360,6 +361,9 @@ def make_plan_node(
             "interview_plan": chosen,
             "current_topic": topics[0],
             "carried_weak_topics": carried,
+            # Day 6: the session clock starts when the plan is ready; decide
+            # ends the interview once end.max_minutes has passed.
+            "started_at": time.time(),
         }
 
     return plan

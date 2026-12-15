@@ -74,9 +74,14 @@ START -> [analyze_resume] -> plan -> ask -> wait_for_answer -> guard -> evaluate
   too, the turn stays unevaluated and decide moves on.
 - **evaluate** — scores the turn through the configured `EvaluatorProtocol`
   implementation (`EVALUATOR` env var); long answers are truncated first.
-- **decide** — end after `max_main_questions`; follow-up while the plan item's
+- **decide** — end after `max_main_questions`, once `end.max_minutes` of
+  wall-clock time have passed (the plan node stamps `started_at`), or after
+  `end.max_skips` unusable answers in a row; follow-up while the plan item's
   `max_followups` allows it (config `follow_up.max_per_topic` as the default)
   and the score is weak or worth probing; otherwise next topic or end.
+  Whatever the end reason, the runner prints one closing line
+  (`end.closing_line`, reason included) and still saves memory, transcript
+  and the summary.
 
 State (`agent/state.py`): `role, level, difficulty, resume_summary, plan,
 interview_plan, resume_analysis, history, scores, weak_topics,
@@ -90,7 +95,7 @@ carries the full plan (kind, difficulty, follow-up cap, project ref, rationale).
 | File | What it controls |
 |---|---|
 | `config/levels.yaml` | Level meaning (fresher/junior/mid), difficulty depth (easy/medium/hard), per-role topic scopes (`{{topic_scope}}`) |
-| `config/interview.yaml` | `max_main_questions`, `pass_score`, every follow-up threshold and answer truncation limit |
+| `config/interview.yaml` | `max_main_questions`, `pass_score`, every follow-up threshold and answer truncation limit, plus the `end` section (time limit, skip limit, closing line) |
 | `prompts/planner_v1.md` (+ `planner_repair_v1.md`) | The plan the model must produce, and the one-shot repair wording |
 | `prompts/interviewer_v2.md` | Interviewer behaviour (one question, no praise, warm-up greeting, never read the plan aloud, follow-ups quote the answer) |
 | `prompts/resume_project_v1.md` | Question + `expected_points` for a project the candidate built |
