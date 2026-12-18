@@ -32,6 +32,14 @@ class Turn(BaseModel):
         default_factory=list,
         description="Grading points a good answer covers (bank questions only)",
     )
+    # Day 6: input-guard verdict for this answer ("" before the guard ran).
+    # An unevaluated turn with a handled class was redirected or skipped;
+    # the summary and the quality report use it to explain a missing score.
+    input_class: str = Field(
+        default="",
+        description="valid | empty | too_short | gibberish | very_long | "
+        "echoes_question | copy_paste | off_topic",
+    )
 
 
 class InterviewState(BaseModel):
@@ -121,6 +129,25 @@ class InterviewState(BaseModel):
         description="Weak topics pulled into this plan from earlier sessions",
     )
 
+    # --- input guard (Day 6) ---
+    # Verdict of the guard node for the answer just given; the empty string
+    # means no guard run yet (or nothing to classify). Step 6 routes on it.
+    input_class: str = Field(
+        default="",
+        description="valid | empty | too_short | gibberish | very_long | "
+        "echoes_question | copy_paste | off_topic",
+    )
+    # Step 6: one redirect per question at most. pending_redirect rides the
+    # next interrupt (like pending_hint) and is cleared when the candidate
+    # answers again; redirects_used resets on every new question (ask node).
+    pending_redirect: str = Field(
+        default="",
+        description="Unusable-answer line shown before the same question is asked again",
+    )
+    redirects_used: int = Field(
+        default=0, ge=0, description="Redirects already shown for this question"
+    )
+
     # --- internal control flow ---
     decision: Literal["start", "follow_up", "next_topic", "end"] = Field(
         default="start", description="What the decide node chose after the last answer"
@@ -134,6 +161,15 @@ class InterviewState(BaseModel):
     end_requested: bool = Field(
         default=False,
         description="Candidate typed 'end'; decide ends without scoring that turn",
+    )
+    # Day 6: wall-clock start of the session (epoch seconds), stamped by the
+    # plan node; decide ends the interview once end.max_minutes has passed.
+    # 0 means "never stamped" (states built without the plan node), which
+    # skips the time check.
+    started_at: float = Field(
+        default=0.0,
+        ge=0,
+        description="Epoch seconds when the session started (0 = no limit known)",
     )
     is_follow_up: bool = Field(
         default=False, description="Whether current_question is a follow-up question"

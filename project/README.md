@@ -41,9 +41,9 @@ the end of every interview.
 ## How it works
 
 ```
-START -> [analyze_resume] -> plan -> ask -> wait_for_answer -> evaluate -> decide -> ask
-                                                                     |              |
-                                                                     +-----------> end -> END
+START -> [analyze_resume] -> plan -> ask -> wait_for_answer -> guard -> evaluate -> decide -> ask
+                                           ^                   |                             |
+                                           +--- one redirect --+                             +--> end -> END
 ```
 
 - **analyze_resume** — runs only when the session carries resume text (or is
@@ -61,15 +61,33 @@ START -> [analyze_resume] -> plan -> ask -> wait_for_answer -> evaluate -> decid
   asks an easy question, `skill_topic` gets its scope from the candidate's own
   resume, `resume_project` asks about a project they built (name, description,
   tech stack; `expected_points` 3-5) through `prompts/resume_project_v1.md`.
-  Everything else renders `prompts/interviewer_v1.md` with `{{placeholders}}`
+  Everything else renders `prompts/interviewer_v2.md` with `{{placeholders}}`
   via `llm/client.py`. Follow-ups include the candidate's previous answer.
 - **wait_for_answer** — LangGraph `interrupt()`; the runner (or a test)
   resumes with `Command(resume=<answer>)`. The agent core never touches the UI.
+- **guard** (Day 6) — classifies the answer with the rules in
+  `config/input_guard.yaml` (empty, too short, gibberish, too long, echoes
+  the question, copy-paste, off-topic); only an inconclusive verdict costs
+  one small LLM check (`prompts/input_guard_v1.md`). An unusable answer
+  gets **one** redirect line and the same question again — never the same
+  redirect twice, and never an invented score: if the retry is unusable
+  too, the turn stays unevaluated and decide moves on.
 - **evaluate** — scores the turn through the configured `EvaluatorProtocol`
-  implementation (`EVALUATOR` env var).
-- **decide** — end after `max_main_questions`; follow-up while the plan item's
+  implementation (`EVALUATOR` env var); long answers are truncated first.
+- **decide** — end after `max_main_questions`, once `end.max_minutes` of
+  wall-clock time have passed (the plan node stamps `started_at`), or after
+  `end.max_skips` unusable answers in a row; follow-up while the plan item's
   `max_followups` allows it (config `follow_up.max_per_topic` as the default)
   and the score is weak or worth probing; otherwise next topic or end.
+  Whatever the end reason, the runner prints one closing line
+  (`end.closing_line`, reason included) and still saves memory, transcript
+  and the summary.
+- **resilience** — a failing question call retries once, then falls back to
+  the question bank and the offline template; a failed follow-up becomes a
+  normal opening; a failed evaluator leaves the turn unevaluated (decide
+  just advances); and any unexpected crash stops the runner with one
+  friendly config line (`end.crash_reason`) instead of a stack trace, with
+  the memory/transcript/summary saves still running.
 
 State (`agent/state.py`): `role, level, difficulty, resume_summary, plan,
 interview_plan, resume_analysis, history, scores, weak_topics,
@@ -83,9 +101,9 @@ carries the full plan (kind, difficulty, follow-up cap, project ref, rationale).
 | File | What it controls |
 |---|---|
 | `config/levels.yaml` | Level meaning (fresher/junior/mid), difficulty depth (easy/medium/hard), per-role topic scopes (`{{topic_scope}}`) |
-| `config/interview.yaml` | `max_main_questions`, `pass_score`, every follow-up threshold and answer truncation limit |
+| `config/interview.yaml` | `max_main_questions`, `pass_score`, every follow-up threshold and answer truncation limit, plus the `end` section (time limit, skip limit, closing line) |
 | `prompts/planner_v1.md` (+ `planner_repair_v1.md`) | The plan the model must produce, and the one-shot repair wording |
-| `prompts/interviewer_v1.md` | Interviewer behaviour (one question, no praise, warm-up greeting, never read the plan aloud, follow-ups quote the answer) |
+| `prompts/interviewer_v2.md` | Interviewer behaviour (one question, no praise, warm-up greeting, never read the plan aloud, follow-ups quote the answer) |
 | `prompts/resume_project_v1.md` | Question + `expected_points` for a project the candidate built |
 | `.env` | `LLM_PROVIDER` (`groq`/`offline`/`openai`), `LLM_MODEL`, `LLM_API_KEY`, `LLM_BASE_URL`, `EVALUATOR` (`mock`/`real`), `RESUME_ANALYZER` (`mock`/`real`) |
 
@@ -136,7 +154,7 @@ project/
   agent/nodes/      analyze_resume.py, plan.py, ask.py (ask + wait_for_answer),
                     evaluate.py, decide.py, end.py
   llm/client.py     the single LLM wrapper (provider swap, token logging)
-  prompts/          planner_v1.md, interviewer_v1.md, resume_project_v1.md,
+  prompts/          planner_v1.md, interviewer_v2.md, resume_project_v1.md,
                     rationale/scope/intro templates + offline stub templates
   config/           levels.yaml, interview.yaml, question_bank.yaml
   data/sample_resumes/   fresher_backend.json, junior_frontend.json, mid_backend.json

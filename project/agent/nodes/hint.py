@@ -10,9 +10,10 @@ Sits between ``adapt`` and ``decide``:
 - when the retry still cannot be answered, ``neutral_line`` says one neutral
   sentence and the decide node moves on. Empty answers never trigger a hint.
 
-All wording comes from prompts/ (hint_v1.md, offline_hint_v1.md,
+All wording comes from prompts/ (hint_v2.md, offline_hint_v1.md,
 neutral_line_v1.md); the LLM call goes through llm/client.py with token
-logging like every other call.
+logging like every other call, and a message the Day-6 linter flags is
+regenerated exactly once before it is shown.
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ import logging
 from typing import Callable
 
 from llm.client import LLMClient, load_prompt, render_prompt
+from tools.quality_checks import regenerate_once
 
 from ..config_loader import InterviewConfig
 from ..state import InterviewState
@@ -41,7 +43,7 @@ def _is_unknown(answer: str, interview: InterviewConfig) -> bool:
 
 
 def _hint_values(state: InterviewState, interview: InterviewConfig) -> dict[str, str]:
-    """Every placeholder hint_v1.md and offline_hint_v1.md may need."""
+    """Every placeholder hint_v2.md and offline_hint_v1.md may need."""
     last = state.history[-1]
     points = last.expected_points or state.current_expected_points
     topic = state.current_topic or last.topic
@@ -61,11 +63,13 @@ def _hint_values(state: InterviewState, interview: InterviewConfig) -> dict[str,
 def _generate_hint(llm: LLMClient, state: InterviewState, interview: InterviewConfig) -> str:
     """One short hint via the LLM, falling back to the offline template."""
     values = _hint_values(state, interview)
+    prompt = render_prompt(load_prompt("hint_v2.md"), values)
     try:
-        reply = llm.complete(
-            render_prompt(load_prompt("hint_v1.md"), values), variables=values
-        )
+        reply = llm.complete(prompt, variables=values)
         text = reply.text.strip()
+        # Day 6: a flagged hint is regenerated exactly once, never more.
+        if text:
+            text = regenerate_once(llm, prompt, values, text)
     except Exception as exc:  # noqa: BLE001 - a hint must never kill the turn
         logger.warning("Hint LLM call failed (%s); using the offline template", exc)
         text = ""

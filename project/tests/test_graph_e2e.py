@@ -20,7 +20,9 @@ from fakes import FakeLLMClient, run_scripted
 
 LONG_ANSWER = " ".join(["answer"] * 50)      # >= 40 words -> high score
 MEDIUM_ANSWER = " ".join(["example"] * 15)   # 10..39 words -> middle score
-SHORT_ANSWER = "too short"                    # < 10 words  -> low score
+# Day 6: a scorable weak answer must clear the input guard's min_words, so
+# this is 5 words (not 2); 18 chars keeps the mock jitter at avg 1.75.
+SHORT_ANSWER = "hmm this is tricky"          # < 10 words  -> low score
 CLEAN_ANSWER = " ".join(["example"] * 15) + " x"  # avg 3.0, correctness 3
 
 # The full six-answer script described in the module docstring.
@@ -58,8 +60,12 @@ def test_full_interview_runs_end_to_end() -> None:
     assert all(t.evaluation is not None for t in final["history"])
     assert final["user_id"] == "test_user"
     assert final["session_id"] == "test_session"
-    # one planner call + one opening question per main turn + one follow-up
-    assert len(llm.calls) == 7
+    # one planner call + one opening question per main turn + 2 follow-up
+    # attempts (the answer-link check retries once) + 6 input-guard checks:
+    # none of the scripted answers shares a content word with its question,
+    # so every reply costs the one small LLM check - the FakeLLM's canned
+    # verdict is accepted as valid.
+    assert len(llm.calls) == 14
     assert llm.calls[0]["variables"]["mode"] == "plan"
 
 
@@ -122,12 +128,21 @@ def test_asked_questions_are_not_reused() -> None:
 
 
 def test_empty_answer_is_skipped_and_interview_continues() -> None:
-    """An empty answer is not evaluated, never followed up, and moves on."""
-    final, _ = _run(["", CLEAN_ANSWER, CLEAN_ANSWER, CLEAN_ANSWER, CLEAN_ANSWER])
+    """An empty answer is not evaluated, never followed up, and moves on.
+
+    Day 6: the empty reply first earns ONE redirect and the same question
+    again; the retry is what gets scored. The unevaluated empty turn stays
+    in the transcript but never receives an invented score.
+    """
+    final, _ = _run(
+        ["", CLEAN_ANSWER, CLEAN_ANSWER, CLEAN_ANSWER, CLEAN_ANSWER, CLEAN_ANSWER]
+    )
 
     assert final["completed"] is True
     assert final["history"][0].answer == ""
     assert final["history"][0].evaluation is None
+    assert final["history"][0].input_class == "empty"  # guard stamped the verdict
+    assert final["history"][1].evaluation is not None  # the redirect retry scored
     assert all(t.is_follow_up is False for t in final["history"])
     assert final["weak_topics"] == []  # unevaluated topic1 cannot be weak
 
@@ -140,7 +155,7 @@ def test_i_dont_know_gets_one_hint_and_a_retry() -> None:
     then continues with the normal decide rules.
     """
     final, llm = _run(["I don't know", CLEAN_ANSWER, CLEAN_ANSWER,
-                       CLEAN_ANSWER, CLEAN_ANSWER, CLEAN_ANSWER])
+                       CLEAN_ANSWER, CLEAN_ANSWER, CLEAN_ANSWER, CLEAN_ANSWER])
 
     assert final["completed"] is True
     hint_calls = [c for c in llm.calls if c["variables"].get("mode") == "hint"]

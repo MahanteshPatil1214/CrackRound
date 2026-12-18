@@ -16,7 +16,9 @@ from fakes import FakeLLMClient
 from langgraph.types import Command
 
 CLEAN_ANSWER = " ".join(["example"] * 15) + " x"  # mock average 3.0 -> not weak
-SHORT_ANSWER = "too short"  # mock average 1.75 -> weak
+# Day 6: 5 words clears the input guard's min_words; 18 chars keeps the
+# mock average at 1.75, so this topic still counts as weak.
+SHORT_ANSWER = "hmm this is tricky"  # mock average 1.75 -> weak
 USER_ID = "u_memory_session"
 WEAK_TOPIC = "databases_sql"
 

@@ -45,6 +45,10 @@ class FollowUpConfig(BaseModel):
     correct_gently_max_correctness: int = Field(ge=1, le=5)
     clarify_max_words: int = Field(ge=1)
     link_ngram: int = Field(ge=2)
+    # Day 6: the offline follow-up quotes at most this many words of the
+    # candidate's answer, so the deterministic template stays under the
+    # linter's too_long cap (config/quality.yaml max_words).
+    quote_max_words: int = Field(ge=1)
 
 
 class AnswerConfig(BaseModel):
@@ -87,6 +91,29 @@ class DifficultyControllerConfig(BaseModel):
         return self
 
 
+class EndConfig(BaseModel):
+    """Day 6: when the interview ends and how the one closing line reads."""
+
+    max_minutes: int = Field(ge=1)
+    max_skips: int = Field(ge=1)
+    closing_line: str = Field(min_length=1)
+    # Reasons filled into closing_line for the exits that never reach decide.
+    quit_reason: str = Field(min_length=1)
+    crash_reason: str = Field(min_length=1)
+    # One line for input lost at the menu (interview never started).
+    menu_abort_line: str = Field(min_length=1)
+
+    @field_validator("closing_line", "quit_reason", "crash_reason",
+                     "menu_abort_line")
+    @classmethod
+    def _single_nonblank_line(cls, value: str) -> str:
+        """Every closing-line phrase is printed as one line; reject blanks."""
+        cleaned = value.strip()
+        if not cleaned or "\n" in cleaned or "\r" in cleaned:
+            raise ValueError("closing_line phrases must be single non-blank lines")
+        return cleaned
+
+
 class InterviewConfig(BaseModel):
     """Everything the decide/evaluate nodes need, from config/interview.yaml."""
 
@@ -97,6 +124,7 @@ class InterviewConfig(BaseModel):
     max_hints_per_question: int = Field(ge=0)
     follow_up: FollowUpConfig
     answers: AnswerConfig
+    end: EndConfig
 
 
 class LevelsFile(BaseModel):

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 import run_terminal as rt
-from agent.config_loader import load_levels
+from agent.config_loader import load_interview, load_levels
 from agent.mock_resume_analyzer import MOCK_ANALYSIS
 from agent.planning import build_default_plan
 from agent.state import Turn
@@ -53,6 +53,16 @@ def test_end_marker_submits(monkeypatch: pytest.MonkeyPatch) -> None:
     """/end submits without needing an empty line."""
     monkeypatch.setattr("builtins.input", _input_script(["a", "b", "/end"]))
     assert rt.read_answer() == "a\nb"
+
+
+def test_end_marker_alone_submits_an_empty_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """/end with no text submits '' (bug #2: it does NOT end the session -
+    returning None would mean quit, and an end marker would end it here)."""
+    _no_pending(monkeypatch)
+    monkeypatch.setattr("builtins.input", _input_script(["/end"]))
+    assert rt.read_answer() == ""
 
 
 def test_quit_first_line_aborts(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -188,3 +198,46 @@ def test_plan_coverage_reports_asked_and_missing_items(capsys) -> None:
     assert "NOT asked" in out
     assert f"{asked_topic} @ medium: asked 1x" in out
     assert f"Resume projects discussed: {asked_topic}" in out
+
+
+# --- Day 6 bug #1: input lost at the menu ----------------------------------
+
+
+def test_ctrl_d_at_menu_exits_with_one_friendly_line(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    """EOFError at the menu -> SystemExit with the config line, no traceback."""
+
+    def _eof(prompt: str = "") -> str:
+        raise EOFError("EOF when reading a line")
+
+    monkeypatch.setattr("builtins.input", _eof)
+
+    with pytest.raises(SystemExit) as excinfo:
+        rt.main([])
+
+    out = capsys.readouterr().out
+    assert excinfo.value.code == 1
+    line = load_interview().end.menu_abort_line
+    assert out.count(line) == 1
+    assert "Traceback" not in out
+    assert "EOFError" not in out
+
+
+def test_ctrl_c_at_menu_exits_the_same_way(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    """KeyboardInterrupt (Ctrl+C) at the menu exits exactly like EOF."""
+
+    def _ctrl_c(prompt: str = "") -> str:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("builtins.input", _ctrl_c)
+
+    with pytest.raises(SystemExit) as excinfo:
+        rt.main([])
+
+    out = capsys.readouterr().out
+    assert excinfo.value.code == 1
+    assert out.count(load_interview().end.menu_abort_line) == 1
+    assert "Traceback" not in out

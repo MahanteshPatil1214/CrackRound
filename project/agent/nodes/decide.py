@@ -2,22 +2,27 @@
 
 Rules, in order (thresholds come from config/interview.yaml, never hard-coded):
 1. candidate typed "end"            -> end
-2. N main questions asked           -> end (follow-ups don't count)
-3. last turn has no evaluation      -> advance (empty answer or evaluator error)
-4. empty / "I don't know" answer    -> advance (never follow up aggressively)
-5. follow-up cap already used       -> advance (cap from the plan item,
+2. time limit reached               -> end (Day 6: end.max_minutes)
+3. N main questions asked           -> end (follow-ups don't count)
+4. too many unusable answers in a row -> end (Day 6: end.max_skips)
+5. last turn has no evaluation      -> advance (empty answer or evaluator error)
+6. empty / "I don't know" answer    -> advance (never follow up aggressively)
+7. follow-up cap already used       -> advance (cap from the plan item,
                                        config follow_up.max_per_topic as default)
-6. topic average < min_topic_score  -> follow_up (weak answer)
-7. correctness >= probe_min         -> follow_up (good answer, probe deeper)
-8. otherwise                        -> next_topic (or end when plan is done)
+8. topic average < min_topic_score  -> follow_up (weak answer)
+9. correctness >= probe_min         -> follow_up (good answer, probe deeper)
+10. otherwise                       -> next_topic (or end when plan is done)
 
-Every branch records ``decision_reason`` so --verbose can explain itself.
+Every branch records ``decision_reason`` so --verbose can explain itself,
+and the runner turns the final reason into its one closing line.
 """
 from __future__ import annotations
 
+import time
 from typing import Callable
 
 from ..config_loader import InterviewConfig
+from ..input_guard import VALID
 from ..state import InterviewState
 from ..text_utils import word_count
 
@@ -76,6 +81,47 @@ def make_decide_node(
                 "decision_reason": "candidate typed 'end'",
             }
 
+        # Day 6: wall-clock limit. The plan node stamps started_at; a state
+        # built without the plan node carries 0 and skips this check.
+        if state.started_at > 0:
+            elapsed_minutes = (time.time() - state.started_at) / 60
+            if elapsed_minutes >= interview.end.max_minutes:
+                return {
+                    "decision": "end",
+                    "next_action": "end",
+                    "decision_reason": (
+                        f"time limit reached "
+                        f"({interview.end.max_minutes} minutes)"
+                    ),
+                }
+
+        # Day 6 (bug #3): too many unusable answers in a row (empty,
+        # gibberish, ... never scored - the guard stamped a class other than
+        # "valid") is checked BEFORE the question budget: when both trip at
+        # the same decide (one good answer, then empties to the end), the
+        # closing line must say why the answers stopped coming, not that the
+        # question budget ran out. Evaluator failures keep verdict "valid"
+        # and never trigger this.
+        skips = 0
+        for turn in reversed(state.history):
+            if turn.evaluation is None and turn.input_class != VALID:
+                skips += 1
+            else:
+                break
+        if skips >= interview.end.max_skips:
+            return {
+                "decision": "end",
+                "next_action": "end",
+                "decision_reason": (
+                    f"{skips} unusable answers in a row "
+                    f"(max {interview.end.max_skips})"
+                ),
+            }
+
+        # Non-follow-up turns count toward the question budget. A redirected
+        # or hint-retried answer adds a turn for the same question and thus
+        # consumes one turn of it, which keeps the limit a hard bound on
+        # asked turns (the integration test pins mains == 5 turns).
         main_count = sum(1 for turn in state.history if not turn.is_follow_up)
         if main_count >= interview.max_main_questions:
             return {

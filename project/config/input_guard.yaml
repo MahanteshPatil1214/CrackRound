@@ -1,0 +1,47 @@
+# Day 6 input guard: thresholds for classifying the candidate's answer.
+# agent/input_guard.py is the only reader; no threshold lives in Python.
+
+input_guard:
+  # Fewer than this many words (and not a known "I don't know" reply) is
+  # too_short - there is nothing to score or follow up on.
+  min_words: 3
+  # More than this many words is very_long (the evaluator truncates anyway).
+  max_words: 400
+
+  # Gibberish signals: share of non-space characters that are letters, and
+  # share of words that contain a vowel. Code snippets and normal prose
+  # comfortably clear both; keyboard mash does not.
+  gibberish_min_alpha_ratio: 0.5
+  gibberish_min_vowel_ratio: 0.5
+
+  # echoes_question: a verbatim N-word phrase shared with the question, or
+  # this share of the question's content words repeated in the answer.
+  echo_ngram: 5
+  echo_min_ratio: 0.8
+
+  # copy_paste: at least this many expected_points found verbatim, or an
+  # answer identical to an earlier one in this session.
+  copy_paste_min_points: 2
+
+  # The LLM check (valid vs off_topic) only runs when the rules are
+  # inconclusive AND the answer shares fewer than this many content words
+  # (>= content_word_min_len letters) with the question.
+  min_shared_words: 1
+  content_word_min_len: 4
+
+  # Truncate the reply shown to the LLM check (token economy).
+  max_chars_for_llm_check: 600
+
+  # --- step 6 handling -------------------------------------------------------
+  # One redirect per question at most (never repeated); ask again with the
+  # class's own line, then the same question is shown again. very_long is
+  # not redirected: the evaluator truncates it (max_chars_for_evaluator).
+  # Every line must pass the Day-6 linter (config/quality.yaml).
+  max_redirects: 1
+  redirects:
+    empty: "I did not get an answer there. Please type your reply and submit it with an empty line."
+    too_short: "That reply is a little thin. Please add a bit more detail and submit it again."
+    gibberish: "That did not come through clearly. Please retype your answer."
+    echoes_question: "Please answer in your own words instead of repeating the question back to me."
+    copy_paste: "Please answer in your own words instead of pasting text in."
+    off_topic: "Let's stay focused on the question I asked. Please answer that one."
