@@ -100,8 +100,11 @@ class EndConfig(BaseModel):
     # Reasons filled into closing_line for the exits that never reach decide.
     quit_reason: str = Field(min_length=1)
     crash_reason: str = Field(min_length=1)
+    # One line for input lost at the menu (interview never started).
+    menu_abort_line: str = Field(min_length=1)
 
-    @field_validator("closing_line", "quit_reason", "crash_reason")
+    @field_validator("closing_line", "quit_reason", "crash_reason",
+                     "menu_abort_line")
     @classmethod
     def _single_nonblank_line(cls, value: str) -> str:
         """Every closing-line phrase is printed as one line; reject blanks."""

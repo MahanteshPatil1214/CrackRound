@@ -479,9 +479,15 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     levels = load_levels()
     print("=== CrackRound mock interview (Day 3: resume planning) ===")
-    role = choose("Pick a role", ROLES)
-    level = choose("Pick a level", list(levels.levels))
-    difficulty = choose("Pick a difficulty", list(levels.difficulties))
+    # Day 6 (bug #1): Ctrl+C / Ctrl+D at the menu must exit with one
+    # friendly config line, never an EOFError/KeyboardInterrupt traceback.
+    try:
+        role = choose("Pick a role", ROLES)
+        level = choose("Pick a level", list(levels.levels))
+        difficulty = choose("Pick a difficulty", list(levels.difficulties))
+    except (EOFError, KeyboardInterrupt):
+        print("\n" + load_interview().end.menu_abort_line)
+        raise SystemExit(1) from None
     session_id = f"sess_{uuid.uuid4().hex[:8]}"
     inputs: dict[str, Any] = {
         "role": role,

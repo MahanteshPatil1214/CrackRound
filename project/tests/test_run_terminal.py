@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 import run_terminal as rt
-from agent.config_loader import load_levels
+from agent.config_loader import load_interview, load_levels
 from agent.mock_resume_analyzer import MOCK_ANALYSIS
 from agent.planning import build_default_plan
 from agent.state import Turn
@@ -188,3 +188,46 @@ def test_plan_coverage_reports_asked_and_missing_items(capsys) -> None:
     assert "NOT asked" in out
     assert f"{asked_topic} @ medium: asked 1x" in out
     assert f"Resume projects discussed: {asked_topic}" in out
+
+
+# --- Day 6 bug #1: input lost at the menu ----------------------------------
+
+
+def test_ctrl_d_at_menu_exits_with_one_friendly_line(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    """EOFError at the menu -> SystemExit with the config line, no traceback."""
+
+    def _eof(prompt: str = "") -> str:
+        raise EOFError("EOF when reading a line")
+
+    monkeypatch.setattr("builtins.input", _eof)
+
+    with pytest.raises(SystemExit) as excinfo:
+        rt.main([])
+
+    out = capsys.readouterr().out
+    assert excinfo.value.code == 1
+    line = load_interview().end.menu_abort_line
+    assert out.count(line) == 1
+    assert "Traceback" not in out
+    assert "EOFError" not in out
+
+
+def test_ctrl_c_at_menu_exits_the_same_way(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    """KeyboardInterrupt (Ctrl+C) at the menu exits exactly like EOF."""
+
+    def _ctrl_c(prompt: str = "") -> str:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("builtins.input", _ctrl_c)
+
+    with pytest.raises(SystemExit) as excinfo:
+        rt.main([])
+
+    out = capsys.readouterr().out
+    assert excinfo.value.code == 1
+    assert out.count(load_interview().end.menu_abort_line) == 1
+    assert "Traceback" not in out

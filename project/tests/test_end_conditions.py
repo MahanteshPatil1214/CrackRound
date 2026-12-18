@@ -156,6 +156,7 @@ def test_end_config_rejects_a_multi_line_closing_line() -> None:
             closing_line="bye\nsee you",
             quit_reason="bye",
             crash_reason="oops",
+            menu_abort_line="bye",
         )
 
 
@@ -167,6 +168,7 @@ def test_end_thresholds_must_be_positive() -> None:
             closing_line="bye {reason}",
             quit_reason="bye",
             crash_reason="oops",
+            menu_abort_line="bye",
         )
 
 

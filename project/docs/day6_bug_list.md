@@ -8,4 +8,4 @@ Dev B. Status: open / in progress / fixed / won't fix.
 
 | id | description | severity | owner | status |
 |----|-------------|----------|-------|--------|
-|    |             |          |       |        |
+| 1 | Ctrl+C or Ctrl+D at the role/level/difficulty menu crashes with a raw Python traceback (EOFError/KeyboardInterrupt in `choose` - `main` has no handler) | medium | Dev A | fixed |

@@ -46,6 +46,9 @@ interview:
     # resilience - the full detail goes to the log, never to the screen).
     quit_reason: "the candidate quit the session"
     crash_reason: "an unexpected problem on our side"
+    # Shown when input is lost at the role/level/difficulty menu (Ctrl+C or
+    # Ctrl+D) - the interview never started, so no session is saved.
+    menu_abort_line: "No input received - the interview was not started. Bye!"
 
   follow_up:
     # Hard cap: at most one follow-up per topic.
