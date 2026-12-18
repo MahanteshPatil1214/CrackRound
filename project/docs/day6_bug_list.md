@@ -10,3 +10,4 @@ Dev B. Status: open / in progress / fixed / won't fix.
 |----|-------------|----------|-------|--------|
 | 1 | Ctrl+C or Ctrl+D at the role/level/difficulty menu crashes with a raw Python traceback (EOFError/KeyboardInterrupt in `choose` - `main` has no handler) | medium | Dev A | fixed |
 | 2 | Friend guide says "`/end` on an empty line also ends the session", but `/end` submits the answer (empty answer -> redirect + skip count); the runner prompt and `test_run_terminal.py` pin submit behavior | low | Dev A | fixed |
+| 3 | When the skip limit and the question limit trip at the same decide (e.g. one good answer, then empty answers to the end), the closing line reports "5 main questions asked" instead of the skip reason - decide checked the question limit before the skip limit | low | Dev A | fixed |

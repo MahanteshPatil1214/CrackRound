@@ -339,3 +339,22 @@ def test_runner_quit_still_prints_one_line_and_saves(monkeypatch) -> None:
     assert out.index(closing) < out.index("Saved 1 answers to memory")
     assert len(transcripts) == 1
     assert "INTERVIEW ENDED EARLY" in out
+
+
+# --- Day 6 bug #3: both end rules trip at the same decide -------------------
+
+
+def test_skip_limit_wins_over_the_question_limit_when_both_trip() -> None:
+    """One good answer, then empty answers to the end: the final decide sees
+    BOTH main_count >= max and trailing skips >= max_skips. The closing line
+    must blame the unusable answers (the skip rule), not the question budget."""
+    graph = build_graph(llm=FakeLLMClient(), evaluator=MockEvaluator())
+
+    final = run_scripted(
+        graph, dict(SESSION_INPUTS), [CLEAN_ANSWER] + [""] * 5
+    )
+
+    reason = str(final["decision_reason"])
+    assert "unusable answers in a row" in reason, reason
+    assert "main questions asked" not in reason, reason
+    assert final["completed"] is True

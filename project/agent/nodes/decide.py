@@ -95,24 +95,13 @@ def make_decide_node(
                     ),
                 }
 
-        # Non-follow-up turns count toward the question budget. A redirected
-        # or hint-retried answer adds a turn for the same question and thus
-        # consumes one turn of it, which keeps the limit a hard bound on
-        # asked turns (the integration test pins mains == 5 turns).
-        main_count = sum(1 for turn in state.history if not turn.is_follow_up)
-        if main_count >= interview.max_main_questions:
-            return {
-                "decision": "end",
-                "next_action": "end",
-                "decision_reason": (
-                    f"{main_count} main questions asked "
-                    f"(max {interview.max_main_questions})"
-                ),
-            }
-
-        # Day 6: too many unusable answers in a row (empty, gibberish, ...
-        # never scored - the guard stamped a class other than "valid").
-        # Evaluator failures keep verdict "valid" and never trigger this.
+        # Day 6 (bug #3): too many unusable answers in a row (empty,
+        # gibberish, ... never scored - the guard stamped a class other than
+        # "valid") is checked BEFORE the question budget: when both trip at
+        # the same decide (one good answer, then empties to the end), the
+        # closing line must say why the answers stopped coming, not that the
+        # question budget ran out. Evaluator failures keep verdict "valid"
+        # and never trigger this.
         skips = 0
         for turn in reversed(state.history):
             if turn.evaluation is None and turn.input_class != VALID:
@@ -126,6 +115,21 @@ def make_decide_node(
                 "decision_reason": (
                     f"{skips} unusable answers in a row "
                     f"(max {interview.end.max_skips})"
+                ),
+            }
+
+        # Non-follow-up turns count toward the question budget. A redirected
+        # or hint-retried answer adds a turn for the same question and thus
+        # consumes one turn of it, which keeps the limit a hard bound on
+        # asked turns (the integration test pins mains == 5 turns).
+        main_count = sum(1 for turn in state.history if not turn.is_follow_up)
+        if main_count >= interview.max_main_questions:
+            return {
+                "decision": "end",
+                "next_action": "end",
+                "decision_reason": (
+                    f"{main_count} main questions asked "
+                    f"(max {interview.max_main_questions})"
                 ),
             }
 
