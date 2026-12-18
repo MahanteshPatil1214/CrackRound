@@ -33,7 +33,8 @@ You will get one question at a time. Rules of the terminal:
   span several lines or be pasted code — the empty line ends them.
 - **`quit`** on the first line stops early. **`end`** as an answer ends the
   interview cleanly after that question (this also works as a typed answer).
-- `/end` on an empty line also ends the session.
+- `/end` on its own line submits what you typed so far — another way to
+  send an answer (same as the empty line); it does NOT end the session.
 - The interview stops on its own after 5 main questions, 30 minutes, or 3
   unusable answers in a row (empty/gibberish), and always with **one
   closing line** saying why.

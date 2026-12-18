@@ -9,3 +9,4 @@ Dev B. Status: open / in progress / fixed / won't fix.
 | id | description | severity | owner | status |
 |----|-------------|----------|-------|--------|
 | 1 | Ctrl+C or Ctrl+D at the role/level/difficulty menu crashes with a raw Python traceback (EOFError/KeyboardInterrupt in `choose` - `main` has no handler) | medium | Dev A | fixed |
+| 2 | Friend guide says "`/end` on an empty line also ends the session", but `/end` submits the answer (empty answer -> redirect + skip count); the runner prompt and `test_run_terminal.py` pin submit behavior | low | Dev A | fixed |

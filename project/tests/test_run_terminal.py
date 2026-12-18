@@ -55,6 +55,16 @@ def test_end_marker_submits(monkeypatch: pytest.MonkeyPatch) -> None:
     assert rt.read_answer() == "a\nb"
 
 
+def test_end_marker_alone_submits_an_empty_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """/end with no text submits '' (bug #2: it does NOT end the session -
+    returning None would mean quit, and an end marker would end it here)."""
+    _no_pending(monkeypatch)
+    monkeypatch.setattr("builtins.input", _input_script(["/end"]))
+    assert rt.read_answer() == ""
+
+
 def test_quit_first_line_aborts(monkeypatch: pytest.MonkeyPatch) -> None:
     """'quit' as the first line returns None (runner stops early)."""
     monkeypatch.setattr("builtins.input", _input_script(["quit"]))
